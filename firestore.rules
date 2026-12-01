@@ -26,14 +26,22 @@ service cloud.firestore {
         && request.resource.data.active == true
         && ((ownerEmail() && request.resource.data.role == 'owner')
           || (!ownerEmail() && request.resource.data.role == 'member'));
-      allow read: if signedIn() && (request.auth.uid == uid || ownerEmail());
+      allow read: if signedIn() && (request.auth.uid == uid || manager());
       allow update: if (ownerEmail() && manager())
+        || (manager()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['cnicVerificationStatus','cnicVerifiedBy','cnicVerifiedAt'])
+          && request.resource.data.cnicVerificationStatus in ['approved','rejected'])
         || (signedIn() && request.auth.uid == uid && ownerEmail()
           && request.resource.data.role == 'owner'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']))
         || (signedIn() && request.auth.uid == uid
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['cnic_front_base64','cnic_back_base64','cnic_front_mime','cnic_back_mime']));
+            .hasOnly(['cnic_front_base64','cnic_back_base64','cnic_front_mime','cnic_back_mime','cnicVerificationStatus'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cnicVerificationStatus'])
+            || (request.resource.data.cnicVerificationStatus == 'pending'
+              && request.resource.data.cnic_front_base64 is string
+              && request.resource.data.cnic_back_base64 is string)));
       allow delete: if ownerEmail() && manager();
     }
 
@@ -54,7 +62,11 @@ service cloud.firestore {
       allow create: if signedIn()
         && id == request.auth.uid + '_' + request.resource.data.committeeId
         && request.resource.data.memberUid == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cnicVerificationStatus == 'approved'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cnic_front_base64 is string
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.cnic_back_base64 is string;
       allow read: if signedIn()
         && (resource.data.memberUid == request.auth.uid || managesCommittee(resource.data.committeeId));
       allow update, delete: if managesCommittee(resource.data.committeeId);
@@ -65,6 +77,8 @@ service cloud.firestore {
         || (signedIn()
           && request.resource.data.memberUid == request.auth.uid
           && request.resource.data.status == 'pending'
+          && request.resource.data.paymentScreenshotBase64 is string
+          && request.resource.data.paymentScreenshotBase64.size() <= 350000
           && exists(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + request.resource.data.committeeId))
           && get(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + request.resource.data.committeeId)).data.status == 'approved');
       allow update: if managesCommittee(resource.data.committeeId)
