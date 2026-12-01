@@ -13,7 +13,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || manager());
       allow update: if (ownerEmail() && manager())
         || (signedIn() && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cnic_front','cnic_back']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cnic_front_base64','cnic_back_base64','cnic_front_mime','cnic_back_mime']));
       allow delete: if ownerEmail() && manager();
     }
     match /committees/{id} {
