@@ -2,31 +2,81 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function ownerEmail() { return signedIn() && request.auth.token.email == 'umairfarrukh3132@gmail.com'; }
-    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function manager() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().active == true && (ownerEmail() || profile().role == 'admin'); }
+    function ownerEmail() {
+      return signedIn() && request.auth.token.email == 'umairfarrukh3132@gmail.com';
+    }
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function manager() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().active == true
+        && (ownerEmail() || profile().role == 'admin');
+    }
+
     match /users/{uid} {
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if signedIn()
+        && request.auth.uid == uid
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.active == true
-        && ((ownerEmail() && request.resource.data.role == 'owner') || (!ownerEmail() && request.resource.data.role == 'member'));
+        && ((ownerEmail() && request.resource.data.role == 'owner')
+          || (!ownerEmail() && request.resource.data.role == 'member'));
       allow read: if signedIn() && (request.auth.uid == uid || manager());
       allow update: if (ownerEmail() && manager())
         || (signedIn() && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cnic_front_base64','cnic_back_base64','cnic_front_mime','cnic_back_mime']));
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['cnic_front_base64','cnic_back_base64','cnic_front_mime','cnic_back_mime']));
       allow delete: if ownerEmail() && manager();
     }
+
     match /committees/{id} {
       allow read: if signedIn();
       allow create, update, delete: if manager();
     }
+
+    match /memberships/{id} {
+      allow create: if signedIn()
+        && request.resource.data.memberUid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow read: if signedIn()
+        && (resource.data.memberUid == request.auth.uid || manager());
+      allow update, delete: if manager();
+    }
+
     match /payments/{id} {
       allow create, update, delete: if manager();
-      allow read: if manager() || (signedIn() && resource.data.memberUid == request.auth.uid);
+      allow read: if manager()
+        || (signedIn() && resource.data.memberUid == request.auth.uid);
     }
+
     match /expenses/{id} {
       allow read, write: if manager();
     }
-    match /{document=**} { allow read, write: if false; }
+
+    match /settings/{id} {
+      allow read: if signedIn();
+      allow write: if ownerEmail() && manager();
+    }
+
+    match /fee_records/{id} {
+      allow read, write: if ownerEmail() && manager();
+    }
+
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if manager();
+    }
+
+    match /messages/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.senderUid == request.auth.uid;
+      allow update, delete: if manager();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
   }
 }
