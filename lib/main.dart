@@ -169,13 +169,13 @@ class HomePage extends StatelessWidget {
           }),
           const SizedBox(height:8),
           if(manager) ...[
-            actionTile(context,'نئی کمیٹی بنائیں',Icons.add_business,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddCommitteePage()))),
+            if(owner) actionTile(context,'نئی کمیٹی بنائیں',Icons.add_business,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddCommitteePage()))),
             actionTile(context,'قسط / ادائیگی درج کریں',Icons.add_card,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddPaymentPage()))),
             actionTile(context,'اخراجات درج کریں',Icons.money_off,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddExpensePage()))),
-            actionTile(context,'ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OwnerUsersPage(owner:owner)))),
+            if(owner) actionTile(context,'ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OwnerUsersPage(owner:owner)))),
             actionTile(context,'شمولیت کی درخواستیں',Icons.how_to_reg,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MembershipRequestsPage()))),
             actionTile(context,'قرعہ اندازی',Icons.casino,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DrawPage()))),
-            actionTile(context,'رپورٹس',Icons.analytics,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage()))),
+            if(owner) actionTile(context,'رپورٹس',Icons.analytics,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage()))),
             if(owner) actionTile(context,'Owner فیس سیٹنگز',Icons.percent,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OwnerFeeSettingsPage()))),
             if(owner) actionTile(context,'Owner فیس ریکارڈ',Icons.account_balance_wallet,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OwnerFeeRecordsPage()))),
             actionTile(context,'اعلانات',Icons.campaign,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AnnouncementsPage(manager:true)))),
@@ -197,10 +197,10 @@ Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Ca
 
 class AddCommitteePage extends StatefulWidget { const AddCommitteePage({super.key}); @override State<AddCommitteePage> createState()=>_AddCommitteePageState(); }
 class _AddCommitteePageState extends State<AddCommitteePage>{
- final name=TextEditingController(), amount=TextEditingController(), months=TextEditingController(), details=TextEditingController(); bool busy=false;
- Future<void> save() async {final a=num.tryParse(amount.text), m=int.tryParse(months.text); if(name.text.trim().isEmpty||a==null||m==null||a<=0||m<=0){msg(context,'درست معلومات درج کریں');return;} setState(()=>busy=true); try{await addDoc('committees',{'name':name.text.trim(),'monthlyAmount':a,'months':m,'details':details.text.trim(),'active':true}); if(mounted){msg(context,'کمیٹی بن گئی');Navigator.pop(context);}}catch(e){msg(context,e.toString());} if(mounted)setState(()=>busy=false);}
+ final name=TextEditingController(), amount=TextEditingController(), months=TextEditingController(), details=TextEditingController(), adminUid=TextEditingController(); bool busy=false;
+ Future<void> save() async {final a=num.tryParse(amount.text), m=int.tryParse(months.text); if(name.text.trim().isEmpty||a==null||m==null||a<=0||m<=0){msg(context,'درست معلومات درج کریں');return;} setState(()=>busy=true); try{await addDoc('committees',{'name':name.text.trim(),'monthlyAmount':a,'months':m,'details':details.text.trim(),'adminUid':adminUid.text.trim(),'active':true}); if(mounted){msg(context,'کمیٹی بن گئی');Navigator.pop(context);}}catch(e){msg(context,e.toString());} if(mounted)setState(()=>busy=false);}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('نئی کمیٹی')),body:formBody([
- field(name,'کمیٹی کا نام'),field(amount,'ماہانہ قسط',numeric:true),field(months,'کل ماہ / ممبرز',numeric:true),field(details,'تفصیل'),
+ field(name,'کمیٹی کا نام'),field(amount,'ماہانہ قسط',numeric:true),field(months,'کل ماہ / ممبرز',numeric:true),field(details,'تفصیل'),field(adminUid,'اس کمیٹی کے Admin کا UID (اختیاری)'),
  FilledButton(onPressed:busy?null:save,child:const Text('کمیٹی محفوظ کریں'))]));
 }
 
