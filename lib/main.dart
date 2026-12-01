@@ -936,7 +936,7 @@ class AddCommitteePage extends StatefulWidget {
 class _AddCommitteePageState extends State<AddCommitteePage> {
  final name=TextEditingController(), amount=TextEditingController(), members=TextEditingController(), details=TextEditingController(), adminUid=TextEditingController(), templateName=TextEditingController(), customDays=TextEditingController(text:'10');
  String frequency='monthly';
- DateTime startDate=DateTime.now(), registrationDeadline=DateTime.now().add(const Duration(days:7));
+ DateTime startDate=DateTime.now().add(const Duration(days:14)), registrationDeadline=DateTime.now().add(const Duration(days:7));
  bool busy=false, saveAsTemplate=false;
  bool get isOwner => (auth.currentUser?.email??'').toLowerCase()==ownerEmail;
  int get intervalDays => frequency=='daily'?1:frequency=='weekly'?7:frequency=='monthly'?30:(int.tryParse(customDays.text)??10);
@@ -1116,7 +1116,7 @@ class MemberCommitteeTimeline extends StatelessWidget {
  const MemberCommitteeTimeline({super.key,required this.committeeId,required this.memberUid});
  @override Widget build(BuildContext c)=>FutureBuilder<DocumentSnapshot<Map<String,dynamic>>>(future:db.collection('committees').doc(committeeId).get(),builder:(c,cs){
   if(!cs.hasData||!cs.data!.exists)return const SizedBox.shrink();
-  final cm=cs.data!.data()??{};final cycles=((cm['totalCycles']??cm['totalMembers']??cm['months']??1) as num).toInt().clamp(1,60);
+  final cm=cs.data!.data()??{};final cycles=((cm['totalCycles']??cm['totalMembers']??cm['months']??1) as num).toInt().clamp(1,60).toInt();
   return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('payments').where('committeeId',isEqualTo:committeeId).where('memberUid',isEqualTo:memberUid).snapshots(),builder:(c,ps){
    if(!ps.hasData)return const LinearProgressIndicator();final paid=<int>{},pending=<int>{};var sequential=0;
    for(final p in ps.data!.docs){final x=p.data();final raw=(x['month']??'').toString();final match=RegExp(r'\d+').firstMatch(raw);final n=match==null?null:int.tryParse(match.group(0)!);final idx=n!=null&&n>=1&&n<=cycles?n:++sequential;final status=(x['status']??'pending').toString();if(status=='accepted'||status=='paid')paid.add(idx);else if(status=='pending')pending.add(idx);}
