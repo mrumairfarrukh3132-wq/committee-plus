@@ -101,45 +101,207 @@ class LoginPage extends StatefulWidget {
   @override
   State<LoginPage> createState() => _LoginPageState();
 }
-class _LoginPageState extends State<LoginPage> {
-  final email = TextEditingController(), password = TextEditingController();
-  bool busy = false, signup = false;
+
+class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  late final AnimationController _intro;
+  late final AnimationController _glow;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+  bool busy = false, signup = false, _hidePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+    _fade = CurvedAnimation(parent: _intro, curve: Curves.easeOut);
+    _slide = Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _intro, curve: Curves.easeOutCubic));
+    _intro.forward();
+  }
+
   Future<void> submit() async {
     if (email.text.trim().isEmpty || password.text.length < 6) {
-      msg(context, 'Email اور کم از کم 6 حروف کا Password درج کریں'); return;
+      msg(context, 'درست Email اور کم از کم 6 حروف کا Password درج کریں');
+      return;
     }
     setState(() => busy = true);
     try {
       if (signup) {
-        final c = await auth.createUserWithEmailAndPassword(email: email.text.trim(), password: password.text);
+        final c = await auth.createUserWithEmailAndPassword(
+          email: email.text.trim(), password: password.text);
         await _ensureProfile(c.user!);
       } else {
-        await auth.signInWithEmailAndPassword(email: email.text.trim(), password: password.text);
+        await auth.signInWithEmailAndPassword(
+          email: email.text.trim(), password: password.text);
       }
-    } on FirebaseAuthException catch (e) { if (mounted) msg(context, e.message ?? e.code); }
-    catch (e) { if (mounted) msg(context, e.toString()); }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) msg(context, e.message ?? e.code);
+    } catch (e) {
+      if (mounted) msg(context, e.toString());
+    }
     if (mounted) setState(() => busy = false);
   }
+
   @override
-  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    _intro.dispose();
+    _glow.dispose();
+    super.dispose();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Column(
-      children: [
-        const Icon(Icons.groups_rounded, size: 82, color: Color(0xFF125D50)),
-        const SizedBox(height: 12), const Text('Committee Plus', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-        const Text('کمیٹی کا مکمل حساب، ایک جگہ'),
-        const SizedBox(height: 28),
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText:'Email', border:OutlineInputBorder(), prefixIcon:Icon(Icons.email))),
-        const SizedBox(height: 14),
-        TextField(controller: password, obscureText:true, decoration: const InputDecoration(labelText:'Password', border:OutlineInputBorder(), prefixIcon:Icon(Icons.lock))),
-        const SizedBox(height: 20),
-        SizedBox(width:double.infinity, child: FilledButton(onPressed:busy?null:submit, child:Text(busy?'Please wait':signup?'Create account':'Login'))),
-        TextButton(onPressed:()=>setState(()=>signup=!signup), child:Text(signup?'پہلے سے اکاؤنٹ ہے؟ Login':'نیا اکاؤنٹ بنائیں')),
-        const SizedBox(height:8), const Text('Owner account: $ownerEmail', style:TextStyle(fontSize:12)),
-      ],
-    ))),
-  );
+  Widget build(BuildContext context) {
+    const bg = Color(0xFF0D1117);
+    const fieldBg = Color(0xFF161B22);
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+            child: FadeTransition(
+              opacity: _fade,
+              child: SlideTransition(
+                position: _slide,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 390),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(25, 34, 25, 26),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF111820),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: Colors.white.withOpacity(.07)),
+                      boxShadow: [BoxShadow(
+                        color: Colors.black.withOpacity(.35),
+                        blurRadius: 38, offset: const Offset(0, 18))],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedBuilder(
+                          animation: _glow,
+                          builder: (context, child) {
+                            final blur = 18 + (_glow.value * 22);
+                            return Container(
+                              width: 82, height: 82,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFFFFD369),
+                                boxShadow: [BoxShadow(
+                                  color: const Color(0xFFFFC107).withOpacity(.35 + _glow.value * .35),
+                                  blurRadius: blur, spreadRadius: _glow.value * 5)],
+                              ),
+                              child: const Icon(Icons.lightbulb_rounded,
+                                color: Color(0xFF59420B), size: 42),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 25),
+                        Text(signup ? 'Create Account' : 'Welcome Back',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white,
+                            fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: .2)),
+                        const SizedBox(height: 8),
+                        Text(signup ? 'Join Committee Plus today' : 'Login to your Committee Plus account',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFF9BA7B4), fontSize: 13)),
+                        const SizedBox(height: 30),
+                        TextField(
+                          controller: email,
+                          keyboardType: TextInputType.emailAddress,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            hintText: 'Email Address',
+                            hintStyle: const TextStyle(color: Color(0xFF89939F)),
+                            prefixIcon: const Icon(Icons.person_outline_rounded, color: Color(0xFF9BA7B4)),
+                            filled: true, fillColor: fieldBg,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Colors.white.withOpacity(.06))),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF00AAFF), width: 1.4)),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: password,
+                          obscureText: _hidePassword,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: InputDecoration(
+                            hintText: 'Password',
+                            hintStyle: const TextStyle(color: Color(0xFF89939F)),
+                            prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF9BA7B4)),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                              icon: Icon(_hidePassword ? Icons.visibility_off : Icons.visibility,
+                                color: const Color(0xFF9BA7B4))),
+                            filled: true, fillColor: fieldBg,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: Colors.white.withOpacity(.06))),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(color: Color(0xFF00AAFF), width: 1.4)),
+                          ),
+                          onSubmitted: (_) => busy ? null : submit(),
+                        ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          width: double.infinity, height: 52,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF00AAFF), Color(0xFF007BFF)],
+                                begin: Alignment.centerLeft, end: Alignment.centerRight),
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [BoxShadow(
+                                color: const Color(0xFF00AAFF).withOpacity(.22),
+                                blurRadius: 16, offset: const Offset(0, 6))],
+                            ),
+                            child: ElevatedButton(
+                              onPressed: busy ? null : submit,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                disabledBackgroundColor: Colors.white24,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                              child: busy
+                                ? const SizedBox(width: 22, height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : Text(signup ? 'CREATE ACCOUNT' : 'LOGIN',
+                                    style: const TextStyle(color: Colors.white,
+                                      fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextButton(
+                          onPressed: busy ? null : () => setState(() => signup = !signup),
+                          child: Text(
+                            signup ? 'Already have an account? Login' : 'Create a new account',
+                            style: const TextStyle(color: Color(0xFF55BFFF), fontWeight: FontWeight.w600)),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text('COMMITTEE PLUS',
+                          style: TextStyle(color: Color(0xFF65717E),
+                            fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 2)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void msg(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(s)));
