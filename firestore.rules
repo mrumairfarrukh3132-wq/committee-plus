@@ -39,7 +39,7 @@ service cloud.firestore {
 
     match /committees/{id} {
       allow read: if signedIn();
-      allow create: if ownerEmail() && manager();
+      allow create: if ownerEmail();
       allow update, delete: if ownerEmail() || (manager() && resource.data.adminUid == request.auth.uid);
     }
 
@@ -54,11 +54,19 @@ service cloud.firestore {
     }
 
     match /payments/{id} {
-      allow create: if managesCommittee(request.resource.data.committeeId);
-      allow update, delete: if managesCommittee(resource.data.committeeId);
+      allow create: if managesCommittee(request.resource.data.committeeId)
+        || (signedIn()
+          && request.resource.data.memberUid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && exists(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + request.resource.data.committeeId))
+          && get(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + request.resource.data.committeeId)).data.status == 'approved');
+      allow update: if managesCommittee(resource.data.committeeId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status','reviewedBy','reviewedAt'])
+        && request.resource.data.status in ['accepted','rejected'];
+      allow delete: if managesCommittee(resource.data.committeeId);
       allow read: if managesCommittee(resource.data.committeeId)
-        || (signedIn() && (resource.data.memberUid == request.auth.uid
-          || resource.data.createdBy == request.auth.uid));
+        || (signedIn() && resource.data.memberUid == request.auth.uid);
     }
 
     match /expenses/{id} {
@@ -69,7 +77,7 @@ service cloud.firestore {
 
     match /settings/{id} {
       allow read: if signedIn();
-      allow write: if ownerEmail() && manager();
+      allow write: if ownerEmail();
     }
 
     match /fee_records/{id} {
