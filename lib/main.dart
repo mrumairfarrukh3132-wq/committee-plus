@@ -68,8 +68,8 @@ class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateM
     super.initState();
     _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _turn = Tween<double>(begin: -.22, end: 0).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
-    _scale = Tween<double>(begin: .55, end: 1).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+    _turn = Tween<double>(begin: -1.0, end: 0).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+    _scale = Tween<double>(begin: .30, end: 1).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
     _controller.forward();
     Future.delayed(const Duration(milliseconds: 2300), () {
       if (mounted) setState(() => _showApp = true);
@@ -178,7 +178,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   late final AnimationController _glow;
   late final Animation<double> _fade;
   late final Animation<Offset> _slide;
-  bool busy = false, signup = false, _hidePassword = true;
+  bool busy = false, signup = false, _hidePassword = true, _lampOn = true;
 
   @override
   void initState() {
@@ -252,29 +252,43 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedBuilder(
-                          animation: _glow,
-                          builder: (context, child) {
-                            final blur = 18 + (_glow.value * 22);
-                            return Container(
-                              width: 82, height: 82,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const RadialGradient(center: Alignment(-.28, -.35),
-                                  radius: .95, colors: [Color(0xFFFFF2C7), Color(0xFFFFD369), Color(0xFFE3A91C)]),
-                                boxShadow: [BoxShadow(
-                                  color: const Color(0xFFFFC107).withOpacity(.35 + _glow.value * .35),
-                                  blurRadius: blur, spreadRadius: _glow.value * 5)],
-                              ),
-                              child: Transform.rotate(
-                                angle: (_glow.value - .5) * .10,
-                                child: const Icon(Icons.lightbulb_rounded,
-                                  color: Color(0xFF59420B), size: 42),
-                              ),
-                            );
-                          },
+                        GestureDetector(
+                          onTap: () => setState(() => _lampOn = !_lampOn),
+                          child: AnimatedBuilder(
+                            animation: _glow,
+                            builder: (context, child) {
+                              final blur = _lampOn ? 18 + (_glow.value * 22) : 5.0;
+                              return Container(
+                                width: 82, height: 82,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(center: const Alignment(-.28, -.35),
+                                    radius: .95, colors: _lampOn
+                                      ? const [Color(0xFFFFF2C7), Color(0xFFFFD369), Color(0xFFE3A91C)]
+                                      : const [Color(0xFFB9C0CC), Color(0xFF697386), Color(0xFF3B4350)]),
+                                  boxShadow: [BoxShadow(
+                                    color: const Color(0xFFFFC107).withOpacity(_lampOn ? .35 + _glow.value * .35 : .04),
+                                    blurRadius: blur, spreadRadius: _lampOn ? _glow.value * 5 : 0)],
+                                ),
+                                child: AnimatedRotation(
+                                  turns: _lampOn ? .5 : 0,
+                                  duration: const Duration(milliseconds: 650),
+                                  curve: Curves.elasticOut,
+                                  child: Transform.rotate(
+                                    angle: (_glow.value - .5) * .10,
+                                    child: Icon(Icons.lightbulb_rounded,
+                                      color: _lampOn ? const Color(0xFF59420B) : const Color(0xFF202633), size: 42),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
-                        const SizedBox(height: 25),
+                        const SizedBox(height: 9),
+                        const Text('TAP THE LAMP',
+                          style: TextStyle(color: Color(0xFF8B96A5), fontSize: 9,
+                            fontWeight: FontWeight.w800, letterSpacing: 2)),
+                        const SizedBox(height: 16),
                         Text(signup ? 'Create Account' : 'Welcome Back',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: Colors.white,
@@ -426,6 +440,70 @@ class _HomePageState extends State<HomePage> {
       final role=p['role']??'member';
       final owner=role=='owner', manager=owner||role=='admin';
       return Scaffold(
+        drawer: Drawer(
+          child: SafeArea(
+            child: Column(
+              children: [
+                UserAccountsDrawerHeader(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF24164F), Color(0xFF7656E8)],
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    ),
+                  ),
+                  accountName: Text((p['name'] ?? 'Member').toString()),
+                  accountEmail: Text(widget.user.email ?? ''),
+                  currentAccountPicture: CircleAvatar(
+                    backgroundColor: Colors.white,
+                    child: Text(
+                      ((p['name'] ?? 'M').toString().isNotEmpty
+                        ? (p['name'] ?? 'M').toString()[0].toUpperCase() : 'M'),
+                      style: const TextStyle(color: Color(0xFF6040D2),
+                        fontSize: 25, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.home_rounded),
+                  title: const Text('Home'),
+                  selected: tab == 0,
+                  onTap: () { Navigator.pop(context); setState(() => tab = 0); },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.grid_view_rounded),
+                  title: const Text('Services'),
+                  selected: tab == 1,
+                  onTap: () { Navigator.pop(context); setState(() => tab = 1); },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_rounded),
+                  title: const Text('Profile'),
+                  selected: tab == 2,
+                  onTap: () { Navigator.pop(context); setState(() => tab = 2); },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.groups_rounded),
+                  title: const Text('Committees'),
+                  onTap: () { Navigator.pop(context); go(const CommitteesPage(manager: false)); },
+                ),
+                const Spacer(),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.switch_account_rounded, color: Color(0xFF7050D9)),
+                  title: const Text('Switch Account'),
+                  subtitle: const Text('Sign out and log in with another account'),
+                  onTap: () async { Navigator.pop(context); await auth.signOut(); },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+                  title: const Text('Log Out'),
+                  onTap: () async { Navigator.pop(context); await auth.signOut(); },
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
         appBar:AppBar(toolbarHeight:68,title:Row(children:[
           Container(width:42,height:42,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF6040D2),Color(0xFF9B80F3)]),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.account_balance_wallet_rounded,color:Colors.white)),
           const SizedBox(width:11),
@@ -704,6 +782,7 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height:24),
     _tile('اکاؤنٹ کا کردار: ${role.toString().toUpperCase()}',Icons.verified_user,()=>{}),
     _tile('CNIC / ذاتی معلومات',Icons.badge,()=>go(const CnicPage())),
+    _tile('اکاؤنٹ تبدیل کریں',Icons.switch_account,()=>auth.signOut()),
     _tile('لاگ آؤٹ',Icons.logout,()=>auth.signOut()),
     const SizedBox(height:18),
     const Center(child:Text('Committee Plus • Smart Committee Management',style:TextStyle(fontSize:10,color:Color(0xFF9A94A9)))),
