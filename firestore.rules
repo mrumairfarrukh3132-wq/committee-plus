@@ -1,45 +1,32 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function signedIn() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function ownerEmail() { return signedIn() && request.auth.token.email == 'umairfarrukh3132@gmail.com'; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function manager() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().active == true && (ownerEmail() || profile().role == 'admin'); }
+    match /users/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.active == true
+        && ((ownerEmail() && request.resource.data.role == 'owner') || (!ownerEmail() && request.resource.data.role == 'member'));
+      allow read: if signedIn() && (request.auth.uid == uid || manager());
+      allow update: if (ownerEmail() && manager())
+        || (signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cnic_front','cnic_back']));
+      allow delete: if ownerEmail() && manager();
     }
-
-    function userExists(uid) {
-      return exists(
-        /databases/$(database)/documents/users/$(uid)
-      );
+    match /committees/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if manager();
     }
-
-    function isOwner() {
-      return signedIn()
-        && userExists(request.auth.uid)
-        && get(
-          /databases/$(database)/documents/users/$(request.auth.uid)
-        ).data.role == 'owner';
+    match /payments/{id} {
+      allow create, update, delete: if manager();
+      allow read: if manager() || (signedIn() && resource.data.memberUid == request.auth.uid);
     }
-
-    match /users/{userId} {
-
-      allow read: if signedIn()
-        && (request.auth.uid == userId || isOwner());
-
-      allow create: if signedIn()
-        && request.auth.uid == userId
-        && request.resource.data.role == 'member'
-        && request.resource.data.keys().hasAll([
-          'name', 'email', 'role', 'createdAt', 'active'
-        ])
-        && request.resource.data.name is string
-        && request.resource.data.email is string
-        && request.resource.data.active == true;
-
-      allow update, delete: if isOwner();
+    match /expenses/{id} {
+      allow read, write: if manager();
     }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /{document=**} { allow read, write: if false; }
   }
 }
