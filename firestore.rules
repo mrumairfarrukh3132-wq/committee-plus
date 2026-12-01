@@ -49,7 +49,7 @@ service cloud.firestore {
         && request.resource.data.memberUid == request.auth.uid
         && request.resource.data.status == 'pending';
       allow read: if signedIn()
-        && (resource.data.memberUid == request.auth.uid || manager());
+        && (resource.data.memberUid == request.auth.uid || managesCommittee(resource.data.committeeId));
       allow update, delete: if managesCommittee(resource.data.committeeId);
     }
 
