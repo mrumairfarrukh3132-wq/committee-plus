@@ -232,7 +232,7 @@ class _AddPaymentPageState extends State<AddPaymentPage>{
    if(committees.isEmpty)return const Center(child:Text('آپ کے لیے کوئی فعال کمیٹی موجود نہیں'));
    if(selectedCommittee==null||!committees.any((d)=>d.id==selectedCommittee)){selectedCommittee=committees.first.id;selectedUid=null;}
    return SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(children:[
-    DropdownButtonFormField<String>(value:selectedCommittee,decoration:const InputDecoration(labelText:'کمیٹی منتخب کریں',border:OutlineInputBorder()),items:committees.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['name']??d.id))).toList(),onChanged:(v)=>setState(()=>{selectedCommittee=v;selectedUid=null;})),
+    DropdownButtonFormField<String>(value:selectedCommittee,decoration:const InputDecoration(labelText:'کمیٹی منتخب کریں',border:OutlineInputBorder()),items:committees.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['name']??d.id))).toList(),onChanged:(v){setState((){selectedCommittee=v;selectedUid=null;});}),
     const SizedBox(height:14),
     StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('memberships').where('committeeId',isEqualTo:selectedCommittee).where('status',isEqualTo:'approved').snapshots(),builder:(c,ms){
      if(!ms.hasData)return const LinearProgressIndicator();
