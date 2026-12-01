@@ -173,6 +173,7 @@ class HomePage extends StatelessWidget {
             actionTile(context,'قسط / ادائیگی درج کریں',Icons.add_card,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddPaymentPage()))),
             actionTile(context,'اخراجات درج کریں',Icons.money_off,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddExpensePage()))),
             actionTile(context,'ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OwnerUsersPage(owner:owner)))),
+            actionTile(context,'شمولیت کی درخواستیں',Icons.how_to_reg,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MembershipRequestsPage()))),
             actionTile(context,'قرعہ اندازی',Icons.casino,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DrawPage()))),
             actionTile(context,'رپورٹس',Icons.analytics,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage()))),
             if(owner) actionTile(context,'Owner فیس سیٹنگز',Icons.percent,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OwnerFeeSettingsPage()))),
@@ -272,6 +273,9 @@ class _CnicPageState extends State<CnicPage>{
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('CNIC تصاویر')),body:Padding(padding:const EdgeInsets.all(20),child:Column(children:[const Text('شناختی کارڈ کی واضح تصویر منتخب کریں۔ تصویر خودکار طور پر چھوٹی کرکے مفت Firestore میں محفوظ ہوگی۔'),const SizedBox(height:20),FilledButton.icon(onPressed:()=>upload('front'),icon:const Icon(Icons.upload),label:const Text('CNIC Front اپ لوڈ کریں')),const SizedBox(height:12),FilledButton.icon(onPressed:()=>upload('back'),icon:const Icon(Icons.upload),label:const Text('CNIC Back اپ لوڈ کریں'))])));
 }
 
+
+
+class MembershipRequestsPage extends StatelessWidget {const MembershipRequestsPage({super.key});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('شمولیت کی درخواستیں')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('memberships').where('status',isEqualTo:'pending').snapshots(),builder:(c,s){if(!s.hasData)return const Loading();if(s.data!.docs.isEmpty)return const Center(child:Text('کوئی نئی درخواست نہیں'));return ListView(children:s.data!.docs.map((d){final x=d.data();return Card(child:ListTile(title:Text('Member UID: ${x['memberUid']}'),subtitle:Text('Committee ID: ${x['committeeId']}'),trailing:Wrap(children:[IconButton(onPressed:()async{try{await d.reference.update({'status':'approved','approvedBy':auth.currentUser!.uid,'approvedAt':FieldValue.serverTimestamp()});msg(c,'درخواست منظور ہوگئی');}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.check_circle,color:Colors.green)),IconButton(onPressed:()async{try{await d.reference.update({'status':'rejected','reviewedBy':auth.currentUser!.uid});}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.cancel,color:Colors.red))])));}).toList());}));}}
 
 class OwnerFeeSettingsPage extends StatefulWidget { const OwnerFeeSettingsPage({super.key}); @override State<OwnerFeeSettingsPage> createState()=>_OwnerFeeSettingsPageState(); }
 class _OwnerFeeSettingsPageState extends State<OwnerFeeSettingsPage> {
