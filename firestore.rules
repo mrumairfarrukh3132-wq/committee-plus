@@ -72,6 +72,12 @@ service cloud.firestore {
       allow create: if managesCommittee(request.resource.data.committeeId) && request.resource.data.createdBy == request.auth.uid;
     }
 
+    match /draws/{id} {
+      allow read: if signedIn();
+      allow create: if managesCommittee(request.resource.data.committeeId);
+      allow update, delete: if ownerEmail() && manager();
+    }
+
     match /announcements/{id} {
       allow read: if signedIn();
       allow create, update, delete: if manager();
