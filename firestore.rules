@@ -60,7 +60,8 @@ service cloud.firestore {
     }
 
     match /fee_records/{id} {
-      allow read, write: if ownerEmail() && manager();
+      allow read, update, delete: if ownerEmail() && manager();
+      allow create: if manager() && request.resource.data.createdBy == request.auth.uid;
     }
 
     match /announcements/{id} {
