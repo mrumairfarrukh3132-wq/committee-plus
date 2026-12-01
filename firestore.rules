@@ -88,11 +88,22 @@ service cloud.firestore {
       allow create, update, delete: if manager();
     }
 
+    function committeeChatAccess(committeeId) {
+      return ownerEmail()
+        || (manager() && exists(/databases/$(database)/documents/committees/$(committeeId))
+          && get(/databases/$(database)/documents/committees/$(committeeId)).data.adminUid == request.auth.uid)
+        || (signedIn()
+          && exists(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + committeeId))
+          && get(/databases/$(database)/documents/memberships/$(request.auth.uid + '_' + committeeId)).data.status == 'approved');
+    }
+
     match /messages/{id} {
-      allow read: if signedIn();
+      allow read: if signedIn() && committeeChatAccess(resource.data.committeeId);
       allow create: if signedIn()
-        && request.resource.data.senderUid == request.auth.uid;
-      allow update, delete: if manager();
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.committeeId is string
+        && committeeChatAccess(request.resource.data.committeeId);
+      allow update, delete: if managesCommittee(resource.data.committeeId);
     }
 
     match /{document=**} {
