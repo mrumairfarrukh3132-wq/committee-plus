@@ -22,7 +22,26 @@ class CommitteePlusApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Committee Plus', debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF125D50))),
+    theme: ThemeData(
+      useMaterial3: true,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6C4CE4), brightness: Brightness.light),
+      scaffoldBackgroundColor: const Color(0xFFF6F7FC),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFFF6F7FC), foregroundColor: Color(0xFF201A35),
+        elevation: 0, centerTitle: false, titleTextStyle: TextStyle(
+          color: Color(0xFF201A35), fontSize: 21, fontWeight: FontWeight.w800)),
+      cardTheme: CardThemeData(color: Colors.white, elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true, fillColor: Colors.white,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFFE8E6F2))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFF6C4CE4), width: 1.5)),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFF6C4CE4), foregroundColor: Colors.white,
+        minimumSize: const Size(0, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+    ),
     home: const AuthGate(),
   );
 }
@@ -150,11 +169,35 @@ class HomePage extends StatelessWidget {
       final owner=role=='owner', manager=owner||role=='admin';
       return Scaffold(
         appBar:AppBar(title:const Text('Committee Plus'), actions:[IconButton(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout))]),
-        body:ListView(padding:const EdgeInsets.all(16), children:[
-          Card(color:Theme.of(context).colorScheme.primaryContainer, child:Padding(padding:const EdgeInsets.all(18), child:Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-            Text('السلام علیکم، ${profile['name']??'Member'}', style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
-            Text('${role.toString().toUpperCase()} • ${user.email??''}'),
-          ]))),
+        body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,28), children:[
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors:[Color(0xFF6745D8),Color(0xFF9479F5)], begin:Alignment.topLeft,end:Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow:[BoxShadow(color:const Color(0xFF7657E8).withOpacity(.22),blurRadius:24,offset:const Offset(0,10))]),
+            child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+              Row(children:[
+                Container(width:48,height:48,decoration:BoxDecoration(color:Colors.white.withOpacity(.18),shape:BoxShape.circle),
+                  child:const Icon(Icons.account_balance_wallet_rounded,color:Colors.white,size:26)),
+                const SizedBox(width:12),
+                const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text('COMMITTEE PLUS',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),
+                  Text('Smart Committee',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w800)),
+                ])),
+                IconButton(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout_rounded,color:Colors.white))
+              ]),
+              const SizedBox(height:22),
+              Text('السلام علیکم، ${profile['name']??'Member'}',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w800)),
+              const SizedBox(height:5),
+              Text('${role.toString().toUpperCase()}  •  ${user.email??''}',style:const TextStyle(color:Colors.white70,fontSize:12)),
+              const SizedBox(height:18),
+              Row(children:[
+                const Icon(Icons.verified_user_rounded,color:Color(0xFFC9BEFF),size:17),
+                const SizedBox(width:7),
+                const Text('آپ کا کمیٹی ڈیش بورڈ',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600,fontSize:13)),
+              ])
+            ])),
           const SizedBox(height:8),
           StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('committees').snapshots(),builder:(c,cs){
             final committees=cs.data?.docs??[];
@@ -195,8 +238,27 @@ class HomePage extends StatelessWidget {
       );
     });
 }
-Widget statCard(String title,String value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[Icon(icon),const SizedBox(height:6),Text(value,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)),Text(title,style:const TextStyle(fontSize:12))])));
-Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Card(child:ListTile(leading:Icon(icon),title:Text(title),trailing:const Icon(Icons.chevron_right),onTap:fn));
+Widget statCard(String title,String value,IconData icon)=>Container(
+  margin:const EdgeInsets.symmetric(horizontal:4,vertical:8),padding:const EdgeInsets.symmetric(vertical:18,horizontal:8),
+  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFEDEAF7))),
+  child:Column(children:[
+    SizedBox(width:58,height:58,child:Stack(alignment:Alignment.center,children:[
+      SizedBox.expand(child:CircularProgressIndicator(value:.78,strokeWidth:4,backgroundColor:const Color(0xFFECE8FA),valueColor:const AlwaysStoppedAnimation(Color(0xFF8062EA)))),
+      Icon(icon,color:const Color(0xFF7050D9),size:23)
+    ])),
+    const SizedBox(height:12),
+    Text(value,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:18,color:Color(0xFF211B38))),
+    const SizedBox(height:4),
+    Text(title,style:const TextStyle(fontSize:11,color:Color(0xFF77728A)),textAlign:TextAlign.center)
+  ]));
+Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Container(
+  margin:const EdgeInsets.symmetric(vertical:6),
+  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFEDEAF7))),
+  child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:5),
+    leading:Container(width:44,height:44,decoration:BoxDecoration(color:const Color(0xFFF0ECFF),borderRadius:BorderRadius.circular(14)),
+      child:Icon(icon,color:const Color(0xFF7050D9),size:22)),
+    title:Text(title,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w700,color:Color(0xFF28223D))),
+    trailing:const Icon(Icons.arrow_forward_ios_rounded,size:15,color:Color(0xFF9A93AE)),onTap:fn));
 
 class AddCommitteePage extends StatefulWidget { const AddCommitteePage({super.key}); @override State<AddCommitteePage> createState()=>_AddCommitteePageState(); }
 class _AddCommitteePageState extends State<AddCommitteePage>{
