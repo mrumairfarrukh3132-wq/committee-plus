@@ -40,7 +40,8 @@ service cloud.firestore {
     match /committees/{id} {
       allow read: if signedIn();
       allow create: if ownerEmail();
-      allow update, delete: if ownerEmail() || (manager() && resource.data.adminUid == request.auth.uid);
+      allow update: if ownerEmail() || (manager() && resource.data.adminUid == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentMethods','paymentMethodsUpdatedAt']));
+      allow delete: if ownerEmail();
     }
 
     match /committee_templates/{id} {
