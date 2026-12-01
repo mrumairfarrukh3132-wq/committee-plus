@@ -451,49 +451,225 @@ class _HomePageState extends State<HomePage> {
     },
   );
 
-  Widget _home(Map<String,dynamic> p,String role,bool owner,bool manager)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,25),children:[
-    TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),duration:const Duration(milliseconds:900),curve:Curves.easeOutCubic,builder:(c,v,child)=>Opacity(opacity:v,child:Transform.translate(offset:Offset(0,20*(1-v)),child:child)),child:Container(
-      padding:const EdgeInsets.all(22),
-      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF5134C8),Color(0xFF8062E9),Color(0xFFA58BF7)],begin:Alignment.topLeft,end:Alignment.bottomRight),borderRadius:BorderRadius.circular(28),boxShadow:[BoxShadow(color:const Color(0xFF7556DF).withOpacity(.24),blurRadius:25,offset:const Offset(0,10))]),
-      child:Stack(children:[
-        Positioned(right:-20,top:-30,child:Container(width:125,height:125,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white.withOpacity(.08)))),
-        Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Row(children:[const Expanded(child:Text('YOUR FINANCIAL SPACE',style:TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1.5))),Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white.withOpacity(.17),borderRadius:BorderRadius.circular(30)),child:Text(role.toString().toUpperCase(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900)))]),
-          const SizedBox(height:22),
-          const Text('السلام علیکم،',style:TextStyle(color:Colors.white70,fontSize:14)),
-          const SizedBox(height:3),
-          Text(p['name']??'Member',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900)),
-          const SizedBox(height:6),
-          Text(widget.user.email??'',style:const TextStyle(color:Colors.white70,fontSize:11)),
-          const SizedBox(height:20),
-          const Row(children:[Icon(Icons.verified_user_rounded,color:Color(0xFFE0D8FF),size:17),SizedBox(width:7),Text('آپ کا کمیٹی ڈیش بورڈ',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]),
-        ]),
+  Widget _home(Map<String,dynamic> p,String role,bool owner,bool manager) {
+    final paymentStream = owner
+      ? db.collection('payments').snapshots()
+      : role == 'admin'
+        ? db.collection('payments').where('createdBy',isEqualTo:widget.user.uid).snapshots()
+        : db.collection('payments').where('memberUid',isEqualTo:widget.user.uid).snapshots();
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream: db.collection('committees').snapshots(),
+      builder: (context, committeeSnap) {
+        return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+          stream: paymentStream,
+          builder: (context, paymentSnap) {
+            final committees = committeeSnap.data?.docs ?? [];
+            final payments = paymentSnap.data?.docs ?? [];
+            final total = payments.fold<num>(0,(sum,d) =>
+              sum + ((d.data()['totalAmount'] as num?) ?? (d.data()['amount'] as num?) ?? 0));
+            final pending = payments.where((d) =>
+              (d.data()['status'] ?? '').toString().toLowerCase() == 'pending').length;
+            final approved = payments.where((d) =>
+              ['approved','paid','accepted'].contains((d.data()['status'] ?? '').toString().toLowerCase())).length;
+            final name = (p['name'] ?? 'Member').toString();
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(18,10,18,28),
+              children: [
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin:0,end:1),
+                  duration: const Duration(milliseconds:850),
+                  curve: Curves.easeOutCubic,
+                  builder:(context,v,child)=>Opacity(
+                    opacity:v,
+                    child:Transform.translate(offset:Offset(0,18*(1-v)),child:child)),
+                  child: Row(children:[
+                    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      const Text('GOOD DAY 👋',style:TextStyle(fontSize:10,
+                        letterSpacing:1.7,fontWeight:FontWeight.w900,color:Color(0xFF8B83A0))),
+                      const SizedBox(height:4),
+                      Text('السلام علیکم، $name',maxLines:1,overflow:TextOverflow.ellipsis,
+                        style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF241D3A))),
+                      const SizedBox(height:3),
+                      const Text('آپ کا مالی ڈیش بورڈ',style:TextStyle(fontSize:11,color:Color(0xFF8B849B))),
+                    ])),
+                    Container(width:48,height:48,
+                      decoration:BoxDecoration(shape:BoxShape.circle,
+                        gradient:const LinearGradient(colors:[Color(0xFF9F87F3),Color(0xFF5535C4)],
+                          begin:Alignment.topLeft,end:Alignment.bottomRight),
+                        boxShadow:[BoxShadow(color:const Color(0xFF6546D2).withOpacity(.28),
+                          blurRadius:15,offset:const Offset(0,6))]),
+                      child:Center(child:Text(name.isNotEmpty?name[0].toUpperCase():'M',
+                        style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)))),
+                  ]),
+                ),
+                const SizedBox(height:18),
+                TweenAnimationBuilder<double>(
+                  tween:Tween(begin:.86,end:1),duration:const Duration(milliseconds:1050),
+                  curve:Curves.easeOutBack,
+                  builder:(context,v,child)=>Transform.scale(scale:v,child:child),
+                  child:Container(
+                    padding:const EdgeInsets.all(21),
+                    decoration:BoxDecoration(
+                      gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+                        colors:[Color(0xFF24164F),Color(0xFF5133B9),Color(0xFF8062E9)]),
+                      borderRadius:BorderRadius.circular(27),
+                      boxShadow:[BoxShadow(color:const Color(0xFF6042C9).withOpacity(.27),
+                        blurRadius:26,offset:const Offset(0,13))]),
+                    child:Stack(children:[
+                      Positioned(right:-25,top:-38,child:Container(width:145,height:145,
+                        decoration:BoxDecoration(shape:BoxShape.circle,
+                          border:Border.all(color:Colors.white.withOpacity(.10),width:18)))),
+                      Positioned(right:38,bottom:-55,child:Container(width:100,height:100,
+                        decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white.withOpacity(.055)))),
+                      Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Row(children:[
+                          const Expanded(child:Text('TOTAL PAYMENT ACTIVITY',
+                            style:TextStyle(color:Colors.white70,fontSize:9,
+                              letterSpacing:1.5,fontWeight:FontWeight.w900))),
+                          Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+                            decoration:BoxDecoration(color:Colors.white.withOpacity(.15),
+                              borderRadius:BorderRadius.circular(20)),
+                            child:Text(role.toUpperCase(),style:const TextStyle(color:Colors.white,
+                              fontSize:9,fontWeight:FontWeight.w900))),
+                        ]),
+                        const SizedBox(height:17),
+                        Text(money(total),style:const TextStyle(color:Colors.white,
+                          fontSize:31,fontWeight:FontWeight.w900,letterSpacing:.2)),
+                        const SizedBox(height:4),
+                        const Text('ریکارڈ میں موجود ادائیگیوں کی مجموعی رقم',
+                          style:TextStyle(color:Colors.white70,fontSize:10)),
+                        const SizedBox(height:19),
+                        Row(children:[
+                          _heroMetric('COMMITTEES','${committees.length}',Icons.groups_rounded),
+                          const SizedBox(width:10),
+                          _heroMetric('PAYMENTS','${payments.length}',Icons.receipt_long_rounded),
+                          const SizedBox(width:10),
+                          _heroMetric('PENDING','$pending',Icons.hourglass_top_rounded),
+                        ]),
+                      ]),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height:23),
+                Row(children:[
+                  const Expanded(child:Text('آپ کا خلاصہ',style:TextStyle(fontSize:17,
+                    fontWeight:FontWeight.w900,color:Color(0xFF241D3A)))),
+                  Text('${payments.length} ریکارڈز',style:const TextStyle(fontSize:10,
+                    color:Color(0xFF8B849B),fontWeight:FontWeight.w700)),
+                ]),
+                const SizedBox(height:9),
+                Row(children:[
+                  Expanded(child:statCard('کمیٹیاں','${committees.length}',Icons.account_balance_rounded)),
+                  Expanded(child:statCard('منظور شدہ','${approved}',Icons.verified_rounded)),
+                  Expanded(child:statCard('زیرِ التواء','${pending}',Icons.pending_actions_rounded)),
+                ]),
+                const SizedBox(height:18),
+                Row(children:[
+                  const Expanded(child:Text('فوری سروسز',style:TextStyle(fontSize:17,
+                    fontWeight:FontWeight.w900,color:Color(0xFF241D3A)))),
+                  TextButton(onPressed:()=>setState(()=>tab=1),
+                    child:const Text('سب دیکھیں')),
+                ]),
+                GridView.count(
+                  crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.52,
+                  children: manager ? [
+                    _bankAction('نئی کمیٹی',Icons.add_business_rounded,()=>go(const AddCommitteePage()),0),
+                    _bankAction('ادائیگیاں',Icons.fact_check_rounded,()=>go(const PaymentApprovalsPage()),1),
+                    _bankAction('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage()),2),
+                    _bankAction('رپورٹس',Icons.analytics_rounded,()=>go(const ReportsPage()),3),
+                  ] : [
+                    _bankAction('قسط جمع کریں',Icons.add_card_rounded,()=>go(const SubmitPaymentPage()),0),
+                    _bankAction('میری ادائیگیاں',Icons.receipt_long_rounded,()=>go(const MyPaymentsPage()),1),
+                    _bankAction('کمیٹی میں شامل ہوں',Icons.group_add_rounded,()=>go(const JoinCommitteePage()),2),
+                    _bankAction('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage()),3),
+                  ],
+                ),
+                const SizedBox(height:18),
+                Container(
+                  padding:const EdgeInsets.all(15),
+                  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(19),
+                    border:Border.all(color:const Color(0xFFECE8F5)),
+                    boxShadow:[BoxShadow(color:const Color(0xFF5B42B7).withOpacity(.045),
+                      blurRadius:14,offset:const Offset(0,5))]),
+                  child:Row(children:[
+                    Container(width:38,height:38,decoration:BoxDecoration(
+                      color:const Color(0xFFEFEAFF),borderRadius:BorderRadius.circular(12)),
+                      child:const Icon(Icons.shield_moon_rounded,color:Color(0xFF7050D9))),
+                    const SizedBox(width:11),
+                    const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text('محفوظ اور منظم',style:TextStyle(fontSize:12,fontWeight:FontWeight.w900,color:Color(0xFF30264D))),
+                      SizedBox(height:3),
+                      Text('آپ کی کمیٹی کی معلومات ایک جگہ، آسان اور محفوظ',
+                        style:TextStyle(fontSize:10,color:Color(0xFF817B91))),
+                    ])),
+                    const Icon(Icons.verified_rounded,color:Color(0xFF43B982),size:21),
+                  ]),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _heroMetric(String label,String value,IconData icon)=>Expanded(
+    child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),
+      decoration:BoxDecoration(color:Colors.white.withOpacity(.13),
+        borderRadius:BorderRadius.circular(15),border:Border.all(color:Colors.white.withOpacity(.12))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Icon(icon,color:Colors.white,size:17),
+        const SizedBox(height:7),
+        Text(value,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:2),
+        Text(label,style:const TextStyle(color:Colors.white70,fontSize:8,fontWeight:FontWeight.w800)),
       ]),
-    )),
-    const SizedBox(height:22),
-    const Text('آپ کا خلاصہ',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Color(0xFF241D3A))),
-    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('committees').snapshots(),builder:(c,cs){
-      final paymentStream=owner?db.collection('payments').snapshots():role=='admin'?db.collection('payments').where('createdBy',isEqualTo:widget.user.uid).snapshots():db.collection('payments').where('memberUid',isEqualTo:widget.user.uid).snapshots();
-      return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:paymentStream,builder:(c,ps){
-        final payments=ps.data?.docs??[];
-        final total=payments.fold<num>(0,(a,d)=>a+((d.data()['totalAmount'] as num?)??(d.data()['amount'] as num?)??0));
-        return Row(children:[Expanded(child:statCard('کمیٹیاں','${cs.data?.docs.length??0}',Icons.groups_rounded)),Expanded(child:statCard('کل ادائیگیاں',money(total),Icons.payments_rounded))]);
-      });
-    }),
-    const SizedBox(height:14),
-    Row(children:[const Expanded(child:Text('فوری رسائی',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Color(0xFF241D3A)))),TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('تمام سروسز'))]),
-    if(manager)...[
-      if(owner)_quick('نئی کمیٹی بنائیں',Icons.add_business_rounded,()=>go(const AddCommitteePage())),
-      _quick('Pending ادائیگیاں',Icons.fact_check_rounded,()=>go(const PaymentApprovalsPage())),
-      _quick('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage())),
-    ]else...[
-      _quick('ادائیگی جمع کروائیں',Icons.add_card_rounded,()=>go(const SubmitPaymentPage())),
-      _quick('میری ادائیگیاں',Icons.receipt_long_rounded,()=>go(const MyPaymentsPage())),
-      _quick('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage())),
-    ],
-    const SizedBox(height:8),
-    Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xFFECE8F5))),child:const Row(children:[Icon(Icons.shield_rounded,color:Color(0xFF7050D9)),SizedBox(width:10),Expanded(child:Text('آپ کی کمیٹی کی معلومات ایک جگہ، آسان اور منظم',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF39314F))))])),
-  ]);
+    ),
+  );
+
+  Widget _bankAction(String title,IconData icon,VoidCallback onTap,int index) {
+    final colors = <List<Color>>[
+      [const Color(0xFF7656E8),const Color(0xFF5132C0)],
+      [const Color(0xFF27A88A),const Color(0xFF13765F)],
+      [const Color(0xFF4F8DEB),const Color(0xFF315FC0)],
+      [const Color(0xFFE59A43),const Color(0xFFBD6C22)],
+    ];
+    return TweenAnimationBuilder<double>(
+      tween:Tween(begin:0,end:1),duration:Duration(milliseconds:650+index*130),
+      curve:Curves.easeOutBack,
+      builder:(context,v,child)=>Transform.translate(
+        offset:Offset(0,(1-v)*17),child:Opacity(opacity:v,child:child)),
+      child:Material(
+        color:Colors.white,borderRadius:BorderRadius.circular(20),
+        child:InkWell(
+          onTap:onTap,borderRadius:BorderRadius.circular(20),
+          splashColor:colors[index].last.withOpacity(.16),
+          child:Container(
+            padding:const EdgeInsets.all(13),
+            decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),
+              border:Border.all(color:const Color(0xFFEDEAF7)),
+              boxShadow:[BoxShadow(color:colors[index].last.withOpacity(.055),
+                blurRadius:13,offset:const Offset(0,5))]),
+            child:Row(children:[
+              Container(width:43,height:43,
+                decoration:BoxDecoration(
+                  gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+                    colors:colors[index]),
+                  borderRadius:BorderRadius.circular(14),
+                  boxShadow:[BoxShadow(color:colors[index].last.withOpacity(.28),
+                    blurRadius:10,offset:const Offset(2,4))]),
+                child:Icon(icon,color:Colors.white,size:22)),
+              const SizedBox(width:10),
+              Expanded(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,
+                style:const TextStyle(fontSize:11,fontWeight:FontWeight.w900,color:Color(0xFF30264D)))),
+              const Icon(Icons.arrow_forward_ios_rounded,size:11,color:Color(0xFF9A93AD)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _services(bool owner,bool manager){
     final items=<Widget>[];
