@@ -209,7 +209,50 @@ class CommitteesPage extends StatelessWidget{final bool manager;const Committees
 class OwnerUsersPage extends StatelessWidget{final bool owner;const OwnerUsersPage({super.key,required this.owner});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('ممبرز اور Admin')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('users').snapshots(),builder:(c,s){if(!s.hasData)return const Loading();return ListView(children:s.data!.docs.map((d){final x=d.data();final role=x['role']??'member';return Card(child:ExpansionTile(title:Text(x['name']??x['email']??d.id),subtitle:Text('${x['email']??''} • $role'),trailing:owner&&role!='owner'?PopupMenuButton<String>(onSelected:(v)async{await d.reference.update({'role':v});},itemBuilder:(_)=>const [PopupMenuItem(value:'admin',child:Text('Admin بنائیں')),PopupMenuItem(value:'member',child:Text('Member بنائیں'))]):null,children:[Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('UID: ${d.id}'),const SizedBox(height:8),const Text('CNIC فرنٹ',style:TextStyle(fontWeight:FontWeight.bold)),cnicPreview(x['cnic_front_base64']),const SizedBox(height:12),const Text('CNIC بیک',style:TextStyle(fontWeight:FontWeight.bold)),cnicPreview(x['cnic_back_base64'])]))]));}).toList());}));}
 Widget cnicPreview(dynamic value){if(value is! String||value.isEmpty)return const Text('تصویر ابھی جمع نہیں ہوئی');try{return ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.memory(base64Decode(value),height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Text('تصویر نہیں کھل سکی')));}catch(_){return const Text('تصویر نہیں کھل سکی');}}
 
-class DrawPage extends StatelessWidget{const DrawPage({super.key});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('قرعہ اندازی')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('users').where('active',isEqualTo:true).snapshots(),builder:(c,s){if(!s.hasData)return const Loading();final people=s.data!.docs.where((d)=>d.data()['role']=='member').toList();return Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('فعال ممبرز: ${people.length}'),const SizedBox(height:20),FilledButton.icon(onPressed:people.isEmpty?null:(){final winner=people[Random().nextInt(people.length)].data();showDialog(context:c,builder:(_)=>AlertDialog(title:const Text('قرعہ کا نتیجہ'),content:Text('مبارک ہو!\n${winner['name']??winner['email']}')));},icon:const Icon(Icons.casino),label:const Text('قرعہ نکالیں'))]));});}
+class DrawPage extends StatelessWidget {
+  const DrawPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('قرعہ اندازی')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: db.collection('users').where('active', isEqualTo: true).snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const Loading();
+          final people = snapshot.data!.docs
+              .where((doc) => doc.data()['role'] == 'member')
+              .toList();
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('فعال ممبرز: ${people.length}'),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: people.isEmpty
+                      ? null
+                      : () {
+                          final winner = people[Random().nextInt(people.length)].data();
+                          showDialog(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              title: const Text('قرعہ کا نتیجہ'),
+                              content: Text('مبارک ہو!\n${winner['name'] ?? winner['email']}'),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.casino),
+                  label: const Text('قرعہ نکالیں'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class ReportsPage extends StatelessWidget{const ReportsPage({super.key});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('مالی رپورٹس')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('payments').snapshots(),builder:(c,p){return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('expenses').snapshots(),builder:(c,e){if(!p.hasData||!e.hasData)return const Loading();final income=p.data!.docs.fold<num>(0,(a,d)=>a+((d.data()['amount'] as num?)??0));final out=e.data!.docs.fold<num>(0,(a,d)=>a+((d.data()['amount'] as num?)??0));return ListView(padding:const EdgeInsets.all(16),children:[statCard('کل وصولی',money(income),Icons.arrow_downward),statCard('کل اخراجات',money(out),Icons.arrow_upward),statCard('باقی رقم',money(income-out),Icons.account_balance_wallet),Text('ادائیگیاں: ${p.data!.docs.length} • اخراجات: ${e.data!.docs.length}')]);});}));}
 
