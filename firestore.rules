@@ -66,7 +66,8 @@ service cloud.firestore {
         && request.resource.data.status in ['accepted','rejected'];
       allow delete: if managesCommittee(resource.data.committeeId);
       allow read: if managesCommittee(resource.data.committeeId)
-        || (signedIn() && resource.data.memberUid == request.auth.uid);
+        || (signedIn() && (resource.data.memberUid == request.auth.uid
+          || resource.data.createdBy == request.auth.uid));
     }
 
     match /expenses/{id} {
