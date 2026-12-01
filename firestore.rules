@@ -15,6 +15,10 @@ service cloud.firestore {
         && (ownerEmail() || profile().role == 'admin');
     }
 
+    function managesCommittee(id) {
+      return ownerEmail() || (manager() && exists(/databases/$(database)/documents/committees/$(id)) && get(/databases/$(database)/documents/committees/$(id)).data.adminUid == request.auth.uid);
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -32,7 +36,8 @@ service cloud.firestore {
 
     match /committees/{id} {
       allow read: if signedIn();
-      allow create, update, delete: if manager();
+      allow create: if ownerEmail() && manager();
+      allow update, delete: if ownerEmail() || (manager() && resource.data.adminUid == request.auth.uid);
     }
 
     match /memberships/{id} {
@@ -41,17 +46,20 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
       allow read: if signedIn()
         && (resource.data.memberUid == request.auth.uid || manager());
-      allow update, delete: if manager();
+      allow update, delete: if managesCommittee(resource.data.committeeId);
     }
 
     match /payments/{id} {
-      allow create, update, delete: if manager();
-      allow read: if manager()
+      allow create: if managesCommittee(request.resource.data.committeeId);
+      allow update, delete: if managesCommittee(resource.data.committeeId);
+      allow read: if managesCommittee(resource.data.committeeId)
         || (signedIn() && resource.data.memberUid == request.auth.uid);
     }
 
     match /expenses/{id} {
-      allow read, write: if manager();
+      allow read: if managesCommittee(resource.data.committeeId);
+      allow create: if managesCommittee(request.resource.data.committeeId);
+      allow update, delete: if managesCommittee(resource.data.committeeId);
     }
 
     match /settings/{id} {
@@ -61,7 +69,7 @@ service cloud.firestore {
 
     match /fee_records/{id} {
       allow read, update, delete: if ownerEmail() && manager();
-      allow create: if manager() && request.resource.data.createdBy == request.auth.uid;
+      allow create: if managesCommittee(request.resource.data.committeeId) && request.resource.data.createdBy == request.auth.uid;
     }
 
     match /announcements/{id} {
