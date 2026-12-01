@@ -24,6 +24,9 @@ class CommitteePlusApp extends StatelessWidget {
     title: 'Committee Plus', debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
+      splashColor: const Color(0xFF8062EA).withOpacity(.18),
+      highlightColor: const Color(0xFF8062EA).withOpacity(.10),
+      hoverColor: const Color(0xFF8062EA).withOpacity(.08),
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6C4CE4), brightness: Brightness.light),
       scaffoldBackgroundColor: const Color(0xFFF6F7FC),
       appBarTheme: const AppBarTheme(
@@ -40,10 +43,79 @@ class CommitteePlusApp extends StatelessWidget {
         contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16)),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
         backgroundColor: const Color(0xFF6C4CE4), foregroundColor: Colors.white,
-        minimumSize: const Size(0, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
+        minimumSize: const Size(0, 52),
+        overlayColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) return const Color(0xFF321A91).withOpacity(.28);
+          return const Color(0xFFB9A8FF).withOpacity(.12);
+        }),
+        animationDuration: const Duration(milliseconds: 180),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
     ),
-    home: const AuthGate(),
+    home: const SplashGate(),
   );
+}
+
+class SplashGate extends StatefulWidget {
+  const SplashGate({super.key});
+  @override
+  State<SplashGate> createState() => _SplashGateState();
+}
+class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fade;
+  late final Animation<double> _turn;
+  late final Animation<double> _scale;
+  bool _showApp = false;
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _turn = Tween<double>(begin: -.22, end: 0).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+    _scale = Tween<double>(begin: .55, end: 1).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+    _controller.forward();
+    Future.delayed(const Duration(milliseconds: 2300), () {
+      if (mounted) setState(() => _showApp = true);
+    });
+  }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (_showApp) return const AuthGate();
+    return Scaffold(
+      backgroundColor: const Color(0xFF0D1117),
+      body: Center(child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) => Opacity(
+          opacity: _fade.value,
+          child: Transform.rotate(
+            angle: _turn.value,
+            child: Transform.scale(scale: _scale.value, child: child),
+          ),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 112, height: 112,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE8A3), Color(0xFFFFC542), Color(0xFF9B6B14)]),
+              boxShadow: [BoxShadow(color: const Color(0xFFFFC107).withOpacity(.42),
+                blurRadius: 42, spreadRadius: 8, offset: const Offset(0, 10))],
+            ),
+            child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF33230A), size: 54),
+          ),
+          const SizedBox(height: 22),
+          const Text('COMMITTEE PLUS', style: TextStyle(color: Colors.white,
+            fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
+          const SizedBox(height: 7),
+          const Text('SMART COMMITTEE', style: TextStyle(color: Color(0xFFB8A9E9),
+            fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 3)),
+        ]),
+      )),
+    );
+  }
 }
 
 class AuthGate extends StatelessWidget {
@@ -191,13 +263,17 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                               width: 82, height: 82,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFFFFD369),
+                                gradient: const RadialGradient(center: Alignment(-.28, -.35),
+                                  radius: .95, colors: [Color(0xFFFFF2C7), Color(0xFFFFD369), Color(0xFFE3A91C)]),
                                 boxShadow: [BoxShadow(
                                   color: const Color(0xFFFFC107).withOpacity(.35 + _glow.value * .35),
                                   blurRadius: blur, spreadRadius: _glow.value * 5)],
                               ),
-                              child: const Icon(Icons.lightbulb_rounded,
-                                color: Color(0xFF59420B), size: 42),
+                              child: Transform.rotate(
+                                angle: (_glow.value - .5) * .10,
+                                child: const Icon(Icons.lightbulb_rounded,
+                                  color: Color(0xFF59420B), size: 42),
+                              ),
                             );
                           },
                         ),
@@ -304,7 +380,24 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
   }
 }
 
-void msg(BuildContext c, String s) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content:Text(s)));
+void msg(BuildContext c, String s) {
+  final ok = RegExp(r'بنی|محفوظ|کامیاب|success|saved|approved', caseSensitive: false).hasMatch(s);
+  ScaffoldMessenger.of(c)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF211B38),
+      elevation: 12,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      duration: const Duration(seconds: 3),
+      content: Row(children: [
+        Icon(ok ? Icons.check_circle_rounded : Icons.info_rounded,
+          color: ok ? const Color(0xFF70E0A1) : const Color(0xFFC7B8FF)),
+        const SizedBox(width: 10),
+        Expanded(child: Text(s, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+      ]),
+    ));
+}
 String money(dynamic v) => 'Rs. ${(v is num ? v : 0).toStringAsFixed(0)}';
 Future<String> addDoc(String collection, Map<String,dynamic> data) async {
   final ref = await db.collection(collection).add({...data, 'createdAt':FieldValue.serverTimestamp(), 'createdBy':auth.currentUser!.uid});
@@ -536,21 +629,44 @@ class _HomePageState extends State<HomePage> {
 }
 
 Widget statCard(String title,String value,IconData icon)=>TweenAnimationBuilder<double>(
-  tween:Tween(begin:0,end:1),duration:const Duration(milliseconds:1100),curve:Curves.easeOutBack,
-  builder:(context,v,child)=>Transform.scale(scale:.92+.08*v,child:Container(
-    margin:const EdgeInsets.symmetric(horizontal:4,vertical:8),padding:const EdgeInsets.symmetric(vertical:18,horizontal:8),
-    decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFEDEAF7)),boxShadow:[BoxShadow(color:const Color(0xFF6C4CE4).withOpacity(.05),blurRadius:16,offset:const Offset(0,6))]),
-    child:Column(children:[
-      SizedBox(width:58,height:58,child:Stack(alignment:Alignment.center,children:[
-        SizedBox.expand(child:CircularProgressIndicator(value:v*.82,strokeWidth:4,backgroundColor:const Color(0xFFECE8FA),valueColor:const AlwaysStoppedAnimation(Color(0xFF8062EA)))),
-        Icon(icon,color:const Color(0xFF7050D9),size:23),
-      ])),
-      const SizedBox(height:12),
-      Text(value,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17,color:Color(0xFF211B38))),
-      const SizedBox(height:4),
-      Text(title,style:const TextStyle(fontSize:10,color:Color(0xFF77728A)),textAlign:TextAlign.center),
-    ]),
-  )),
+  tween:Tween(begin:0,end:1),duration:const Duration(milliseconds:1400),curve:Curves.easeOutBack,
+  builder:(context,v,child)=>Transform.translate(
+    offset:Offset(0,(1-v)*12),
+    child:Transform.scale(scale:.88+.12*v,child:Container(
+      margin:const EdgeInsets.symmetric(horizontal:4,vertical:8),
+      padding:const EdgeInsets.symmetric(vertical:18,horizontal:8),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+          colors:[Colors.white,Color(0xFFF4F0FF)]),
+        borderRadius:BorderRadius.circular(22),
+        border:Border.all(color:const Color(0xFFE5DDFB)),
+        boxShadow:[
+          BoxShadow(color:const Color(0xFF6C4CE4).withOpacity(.13),blurRadius:20,offset:const Offset(0,10)),
+          const BoxShadow(color:Colors.white,blurRadius:2,offset:Offset(-2,-2)),
+        ]),
+      child:Column(children:[
+        SizedBox(width:68,height:68,child:Stack(alignment:Alignment.center,children:[
+          Container(decoration:BoxDecoration(shape:BoxShape.circle,
+            gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+              colors:[Color(0xFFE9E0FF),Color(0xFFFFFFFF),Color(0xFFD7C9FF)]),
+            boxShadow:[BoxShadow(color:const Color(0xFF7656DF).withOpacity(.20),blurRadius:12,offset:const Offset(3,5))])),
+          Padding(padding:const EdgeInsets.all(5),child:SizedBox.expand(child:CircularProgressIndicator(
+            value:v*.92,strokeWidth:5,strokeCap:StrokeCap.round,
+            backgroundColor:const Color(0xFFDCD4F3),
+            valueColor:const AlwaysStoppedAnimation(Color(0xFF7656DF))))),
+          Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,
+            gradient:const LinearGradient(colors:[Color(0xFF9E83F2),Color(0xFF5737C6)],
+              begin:Alignment.topLeft,end:Alignment.bottomRight),
+            boxShadow:[BoxShadow(color:const Color(0xFF5634C2).withOpacity(.35),blurRadius:9,offset:const Offset(2,4))]),
+            child:Icon(icon,color:Colors.white,size:20)),
+        ])),
+        const SizedBox(height:12),
+        Text(value,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17,color:Color(0xFF211B38))),
+        const SizedBox(height:4),
+        Text(title,style:const TextStyle(fontSize:10,color:Color(0xFF77728A)),textAlign:TextAlign.center),
+      ]),
+    )),
+  ),
 );
 Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Container(
   margin:const EdgeInsets.symmetric(vertical:6),
