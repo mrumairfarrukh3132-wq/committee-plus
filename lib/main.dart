@@ -2,11 +2,11 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const CommitteePlusApp());
+  runApp(const CommitteePlus());
 }
 
-class CommitteePlusApp extends StatelessWidget {
-  const CommitteePlusApp({super.key});
+class CommitteePlus extends StatelessWidget {
+  const CommitteePlus({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -16,78 +16,110 @@ class CommitteePlusApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1756A9),
-          brightness: Brightness.light,
+          seedColor: const Color(0xFF1557A0),
         ),
         scaffoldBackgroundColor: const Color(0xFFF4F7FC),
       ),
-      home: const HomeScreen(),
+      home: const MainScreen(),
     );
   }
 }
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<MainScreen> createState() => _MainScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  int selectedIndex = 0;
+class _MainScreenState extends State<MainScreen> {
+  int page = 0;
 
-  final List<String> titles = [
+  final List<String> members = [];
+  final List<String> committees = [];
+  final List<String> payments = [];
+
+  final titles = [
     'Committee Plus',
     'My Committees',
+    'Members',
     'Payments',
     'My Profile',
   ];
 
+  void addItem(List<String> list, String title) {
+    final controller = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(
+            hintText: 'Enter details',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (controller.text.trim().isNotEmpty) {
+                setState(() => list.add(controller.text.trim()));
+                Navigator.pop(context);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      dashboard(),
+      itemPage('Committees', committees, Icons.groups,
+          () => addItem(committees, 'New Committee')),
+      itemPage('Members', members, Icons.people,
+          () => addItem(members, 'Add Member')),
+      itemPage('Payments', payments, Icons.payments,
+          () => addItem(payments, 'Add Payment')),
+      profile(),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          titles[selectedIndex],
+          titles[page],
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('No new notifications')),
+              );
+            },
             icon: const Icon(Icons.notifications_outlined),
           ),
         ],
       ),
-      body: IndexedStack(
-        index: selectedIndex,
-        children: const [
-          DashboardPage(),
-          SimplePage(
-            icon: Icons.groups_outlined,
-            title: 'My Committees',
-            subtitle: 'Your committees will appear here.',
-          ),
-          SimplePage(
-            icon: Icons.payments_outlined,
-            title: 'Payment History',
-            subtitle: 'Your payment records will appear here.',
-          ),
-          SimplePage(
-            icon: Icons.person_outline,
-            title: 'My Profile',
-            subtitle: 'Your account information will appear here.',
-          ),
-        ],
-      ),
+      body: pages[page],
       bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
+        selectedIndex: page,
         onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
+          setState(() => page = index);
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
+            icon: Icon(Icons.home_outlined),
             label: 'Home',
           ),
           NavigationDestination(
@@ -95,7 +127,11 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'Committees',
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
+            icon: Icon(Icons.people_outline),
+            label: 'Members',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long),
             label: 'Payments',
           ),
           NavigationDestination(
@@ -106,21 +142,19 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-}
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
+  Widget dashboard() {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
         Container(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF123C78), Color(0xFF2678CE)],
+              colors: [
+                Color(0xFF123C78),
+                Color(0xFF2678CE),
+              ],
             ),
             borderRadius: BorderRadius.circular(22),
           ),
@@ -128,120 +162,99 @@ class DashboardPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Welcome to',
-                style: TextStyle(color: Colors.white70, fontSize: 15),
+                'WELCOME TO',
+                style: TextStyle(color: Colors.white70),
               ),
-              SizedBox(height: 6),
+              SizedBox(height: 8),
               Text(
                 'Committee Plus',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 26,
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               SizedBox(height: 8),
               Text(
-                'Manage your committees with ease.',
+                'Your money, your committee, your control.',
                 style: TextStyle(color: Colors.white70),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 22),
-        const Text(
-          'Financial Overview',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        const Row(
-          children: [
-            Expanded(
-              child: InfoCard(
-                title: 'Total Committees',
-                value: '0',
-                icon: Icons.groups,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: InfoCard(
-                title: 'Total Members',
-                value: '0',
-                icon: Icons.people,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        const Row(
-          children: [
-            Expanded(
-              child: InfoCard(
-                title: 'Collected',
-                value: 'Rs. 0',
-                icon: Icons.account_balance_wallet,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: InfoCard(
-                title: 'Outstanding',
-                value: 'Rs. 0',
-                icon: Icons.pending_actions,
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: 24),
         const Text(
-          'Quick Actions',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          'Financial Overview',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: infoCard(
+                'Committees',
+                '${committees.length}',
+                Icons.groups,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: infoCard(
+                'Members',
+                '${members.length}',
+                Icons.people,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        const ActionTile(
-          icon: Icons.add_circle_outline,
-          title: 'Create New Committee',
-          subtitle: 'Start a new savings committee',
+        Row(
+          children: [
+            Expanded(
+              child: infoCard(
+                'Payments',
+                '${payments.length}',
+                Icons.payments,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: infoCard(
+                'Status',
+                'Active',
+                Icons.verified_user,
+              ),
+            ),
+          ],
         ),
-        const ActionTile(
-          icon: Icons.person_add_alt_1,
-          title: 'Add New Member',
-          subtitle: 'Manage your committee members',
+        const SizedBox(height: 25),
+        const Text(
+          'Quick Actions',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
-        const ActionTile(
-          icon: Icons.receipt_long,
-          title: 'Manage Payments',
-          subtitle: 'View and manage installments',
+        const SizedBox(height: 12),
+        actionTile(
+          'Create New Committee',
+          Icons.add_circle_outline,
+          () => addItem(committees, 'New Committee'),
         ),
-        const SizedBox(height: 20),
-        const Center(
-          child: Text(
-            'Committee Plus • Version 1.0.0',
-            style: TextStyle(color: Colors.grey),
-          ),
+        actionTile(
+          'Add New Member',
+          Icons.person_add_alt_1,
+          () => addItem(members, 'Add Member'),
+        ),
+        actionTile(
+          'Record Payment',
+          Icons.receipt_long,
+          () => addItem(payments, 'Add Payment'),
         ),
       ],
     );
   }
-}
 
-class InfoCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-
-  const InfoCard({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget infoCard(String title, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -249,88 +262,123 @@ class InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: const Color(0xFF1756A9), size: 26),
-          const SizedBox(height: 14),
+          Icon(icon, color: const Color(0xFF1756A9), size: 28),
+          const SizedBox(height: 13),
           Text(
             value,
             style: const TextStyle(
-              fontSize: 20,
+              fontSize: 23,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 5),
           Text(title, style: const TextStyle(color: Colors.grey)),
         ],
       ),
     );
   }
-}
 
-class ActionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  const ActionTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget actionTile(String title, IconData icon, VoidCallback action) {
     return Card(
       color: Colors.white,
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF1756A9), size: 28),
+        leading: Icon(icon, color: const Color(0xFF1756A9)),
         title: Text(
           title,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(subtitle),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        onTap: action,
       ),
     );
   }
-}
 
-class SimplePage extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  const SimplePage({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 65, color: const Color(0xFF1756A9)),
-            const SizedBox(height: 18),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
+  Widget itemPage(
+    String title,
+    List<String> items,
+    IconData icon,
+    VoidCallback action,
+  ) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: items.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 65, color: Colors.blueGrey),
+                  const SizedBox(height: 15),
+                  Text(
+                    'No $title Added Yet',
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('Press + to add new details.'),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(15),
+              itemCount: items.length,
+              itemBuilder: (context, index) => Card(
+                child: ListTile(
+                  leading: Icon(icon, color: Colors.blue),
+                  title: Text(items[index]),
+                  trailing: const Icon(Icons.check_circle_outline),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(subtitle, textAlign: TextAlign.center),
-          ],
-        ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: action,
+        child: const Icon(Icons.add),
       ),
+    );
+  }
+
+  Widget profile() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SizedBox(height: 25),
+        const CircleAvatar(
+          radius: 48,
+          child: Icon(Icons.person, size: 55),
+        ),
+        const SizedBox(height: 15),
+        const Center(
+          child: Text(
+            'My Profile',
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+          ),
+        ),
+        const SizedBox(height: 25),
+        const ListTile(
+          leading: Icon(Icons.admin_panel_settings),
+          title: Text('Account Type'),
+          subtitle: Text('Not configured'),
+        ),
+        const Divider(),
+        const ListTile(
+          leading: Icon(Icons.credit_card),
+          title: Text('CNIC Information'),
+          subtitle: Text('Not uploaded'),
+        ),
+        const Divider(),
+        const ListTile(
+          leading: Icon(Icons.security),
+          title: Text('Security'),
+          subtitle: Text('Account security settings'),
+        ),
+        const Divider(),
+        const ListTile(
+          leading: Icon(Icons.info_outline),
+          title: Text('App Version'),
+          subtitle: Text('Committee Plus 1.0.0'),
+        ),
+      ],
     );
   }
 }
