@@ -929,13 +929,48 @@ Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Co
     title:Text(title,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w700,color:Color(0xFF28223D))),
     trailing:const Icon(Icons.arrow_forward_ios_rounded,size:15,color:Color(0xFF9A93AE)),onTap:fn));
 
-class AddCommitteePage extends StatefulWidget { const AddCommitteePage({super.key}); @override State<AddCommitteePage> createState()=>_AddCommitteePageState(); }
-class _AddCommitteePageState extends State<AddCommitteePage>{
- final name=TextEditingController(), amount=TextEditingController(), months=TextEditingController(), details=TextEditingController(), adminUid=TextEditingController(); bool busy=false;
- Future<void> save() async {final a=num.tryParse(amount.text), m=int.tryParse(months.text); if(name.text.trim().isEmpty||a==null||m==null||a<=0||m<=0){msg(context,'درست معلومات درج کریں');return;} setState(()=>busy=true); try{await addDoc('committees',{'name':name.text.trim(),'monthlyAmount':a,'months':m,'details':details.text.trim(),'adminUid':adminUid.text.trim(),'active':true}); if(mounted){msg(context,'کمیٹی بن گئی');Navigator.pop(context);}}catch(e){msg(context,e.toString());} if(mounted)setState(()=>busy=false);}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('نئی کمیٹی')),body:formBody([
- field(name,'کمیٹی کا نام'),field(amount,'ماہانہ قسط',numeric:true),field(months,'کل ماہ / ممبرز',numeric:true),field(details,'تفصیل'),field(adminUid,'اس کمیٹی کے Admin کا UID (اختیاری)'),
- FilledButton(onPressed:busy?null:save,child:const Text('کمیٹی محفوظ کریں'))]));
+class AddCommitteePage extends StatefulWidget {
+ const AddCommitteePage({super.key});
+ @override State<AddCommitteePage> createState()=>_AddCommitteePageState();
+}
+class _AddCommitteePageState extends State<AddCommitteePage> {
+ final name=TextEditingController(), amount=TextEditingController(), members=TextEditingController(), details=TextEditingController(), adminUid=TextEditingController(), templateName=TextEditingController(), customDays=TextEditingController(text:'10');
+ String frequency='monthly';
+ DateTime startDate=DateTime.now(), registrationDeadline=DateTime.now().add(const Duration(days:7));
+ bool busy=false, saveAsTemplate=false;
+ bool get isOwner => (auth.currentUser?.email??'').toLowerCase()==ownerEmail;
+ int get intervalDays => frequency=='daily'?1:frequency=='weekly'?7:frequency=='monthly'?30:(int.tryParse(customDays.text)??10);
+ @override void dispose(){name.dispose();amount.dispose();members.dispose();details.dispose();adminUid.dispose();templateName.dispose();customDays.dispose();super.dispose();}
+ void applyTemplate(Map<String,dynamic> x){setState((){name.text=x['name']??'';amount.text=''+(x['installmentAmount']??x['monthlyAmount']??'').toString();members.text=''+(x['totalMembers']??x['months']??'').toString();details.text=x['details']??'';frequency=x['frequencyType']??'monthly';customDays.text=''+(x['intervalDays']??10).toString();});}
+ Future<void> chooseDate(bool deadline) async {final picked=await showDatePicker(context:context,initialDate:deadline?registrationDeadline:startDate,firstDate:DateTime(2020),lastDate:DateTime(2100));if(picked!=null)setState(()=>deadline?registrationDeadline=picked:startDate=picked);}
+ Future<void> save() async {
+  final a=num.tryParse(amount.text), count=int.tryParse(members.text), days=intervalDays;
+  if(name.text.trim().isEmpty||a==null||a<10||a>200000||count==null||count<2||days<1){msg(context,'نام، قسط (Rs. 10 تا 200,000) اور کم از کم 2 ممبرز درست درج کریں');return;}
+  if(!registrationDeadline.isBefore(startDate)){msg(context,'رجسٹریشن کی آخری تاریخ کمیٹی شروع ہونے کی تاریخ سے پہلے رکھیں');return;}
+  setState(()=>busy=true);
+  try {
+   final uid=auth.currentUser!.uid;
+   final assignedAdmin=isOwner&&adminUid.text.trim().isNotEmpty?adminUid.text.trim():uid;
+   final data={'name':name.text.trim(),'frequencyType':frequency,'intervalDays':days,'installmentAmount':a,'monthlyAmount':a,'totalMembers':count,'months':count,'totalCycles':count,'details':details.text.trim(),'adminUid':assignedAdmin,'startDate':Timestamp.fromDate(startDate),'registrationDeadline':Timestamp.fromDate(registrationDeadline),'payoutIntervalCycles':1,'active':true,'status':'registration_open','createdBy':uid,'createdAt':FieldValue.serverTimestamp()};
+   await db.collection('committees').add(data);
+   if(saveAsTemplate&&templateName.text.trim().isNotEmpty){await db.collection('committee_templates').add({'templateName':templateName.text.trim(),'frequencyType':frequency,'intervalDays':days,'installmentAmount':a,'totalMembers':count,'details':details.text.trim(),'createdBy':uid,'createdAt':FieldValue.serverTimestamp()});}
+   if(mounted){msg(context,'کمیٹی کی ترتیب محفوظ ہوگئی');Navigator.pop(context);}
+  } catch(e){if(mounted)msg(context,'محفوظ نہیں ہوئی: '+e.toString());}
+  if(mounted)setState(()=>busy=false);
+ }
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('نئی کمیٹی بنائیں')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('committee_templates').where('createdBy',isEqualTo:auth.currentUser!.uid).snapshots(),builder:(c,ts)=>SingleChildScrollView(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  if(ts.hasData&&ts.data!.docs.isNotEmpty) DropdownButtonFormField<String>(decoration:const InputDecoration(labelText:'محفوظ شدہ ترتیب دوبارہ استعمال کریں'),items:ts.data!.docs.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['templateName']??'Saved template'))).toList(),onChanged:(id){if(id!=null){final d=ts.data!.docs.firstWhere((x)=>x.id==id);applyTemplate(d.data());}}),
+  const SizedBox(height:12),field(name,'کمیٹی کا نام'),
+  DropdownButtonFormField<String>(value:frequency,decoration:const InputDecoration(labelText:'کمیٹی کی قسم'),items:const [DropdownMenuItem(value:'daily',child:Text('Daily — روزانہ')),DropdownMenuItem(value:'weekly',child:Text('Weekly — ہفتہ وار')),DropdownMenuItem(value:'monthly',child:Text('Monthly — ماہانہ')),DropdownMenuItem(value:'custom',child:Text('Custom Days — اپنی مرضی کے دن'))],onChanged:(v)=>setState(()=>frequency=v??'monthly')),
+  if(frequency=='custom')field(customDays,'ہر کتنے دن بعد قسط اور کمیٹی نکلے؟',numeric:true),
+  const SizedBox(height:12),field(amount,'ہر قسط کی رقم (Rs. 10 تا 200,000)',numeric:true),field(members,'کل ممبرز / کل قسطیں',numeric:true),
+  Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('شیڈول کا خلاصہ',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:8),Text('ہر ممبر کی قسط: Rs. '+(amount.text.isEmpty?'0':amount.text)),Text('کل ممبرز: '+(members.text.isEmpty?'0':members.text)),Text('قسط اور کمیٹی نکلنے کا وقفہ: ہر '+intervalDays.toString()+' دن بعد'),Text('ایک قرعہ / ادائیگی میں متوقع مجموعی رقم: Rs. '+((num.tryParse(amount.text)??0)*(int.tryParse(members.text)??0)).toStringAsFixed(0)),const Text('ہر مقررہ وقفے پر ایک کمیٹی نکلے گی؛ منظور شدہ ممبرز ہی شامل ہوں گے۔',style:TextStyle(color:Colors.black54))]))),
+  const SizedBox(height:8),OutlinedButton.icon(onPressed:()=>chooseDate(false),icon:const Icon(Icons.calendar_month),label:Text('شروع ہونے کی تاریخ: '+startDate.day.toString()+'-'+startDate.month.toString()+'-'+startDate.year.toString())),
+  OutlinedButton.icon(onPressed:()=>chooseDate(true),icon:const Icon(Icons.event_busy),label:Text('رجسٹریشن آخری تاریخ: '+registrationDeadline.day.toString()+'-'+registrationDeadline.month.toString()+'-'+registrationDeadline.year.toString())),
+  field(details,'کمیٹی کی تفصیل / قواعد'),if(isOwner)field(adminUid,'مقرر کردہ Admin کا UID (خالی چھوڑیں تو خود Admin ہوں گے)'),
+  SwitchListTile(value:saveAsTemplate,onChanged:(v)=>setState(()=>saveAsTemplate=v),title:const Text('اس ترتیب کو آئندہ کے لیے محفوظ کریں'),contentPadding:EdgeInsets.zero),if(saveAsTemplate)field(templateName,'محفوظ ترتیب کا نام'),
+  const SizedBox(height:10),FilledButton.icon(onPressed:busy?null:save,icon:const Icon(Icons.save_rounded),label:Text(busy?'محفوظ ہو رہا ہے':'کمیٹی بنائیں')),
+]))));
 }
 
 
