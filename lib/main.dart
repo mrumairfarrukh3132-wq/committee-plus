@@ -649,7 +649,7 @@ class _HomePageState extends State<HomePage> {
                   crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
                   mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.52,
                   children: manager ? [
-                    _bankAction('نئی کمیٹی',Icons.add_business_rounded,()=>go(const AddCommitteePage()),0),
+                    if(owner) _bankAction('نئی کمیٹی',Icons.add_business_rounded,()=>go(const AddCommitteePage()),0),
                     _bankAction('ادائیگیاں',Icons.fact_check_rounded,()=>go(const PaymentApprovalsPage()),1),
                     _bankAction('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage()),2),
                     _bankAction('رپورٹس',Icons.analytics_rounded,()=>go(const ReportsPage()),3),
@@ -749,7 +749,7 @@ class _HomePageState extends State<HomePage> {
   Widget _services(bool owner,bool manager){
     final items=<Widget>[];
     if(manager){
-      if(manager)items.add(_tile('نئی کمیٹی بنائیں',Icons.add_business,()=>go(const AddCommitteePage())));
+      if(owner)items.add(_tile('نئی کمیٹی بنائیں',Icons.add_business,()=>go(const AddCommitteePage())));
       items.add(_tile('Pending ادائیگیاں قبول / مسترد کریں',Icons.fact_check,()=>go(const PaymentApprovalsPage())));
       items.add(_tile('اخراجات درج کریں',Icons.money_off,()=>go(const AddExpensePage())));
       if(owner)items.add(_tile('ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>go(OwnerUsersPage(owner:owner))));
