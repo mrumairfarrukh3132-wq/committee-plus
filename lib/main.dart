@@ -156,101 +156,152 @@ Future<String?> askText(BuildContext context, String title, {String hint=''}) as
       FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()), child:const Text('Save'))]));
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   final User user;
   const HomePage({super.key, required this.user});
   @override
-  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
-    stream:db.collection('users').doc(user.uid).snapshots(),
-    builder:(context,s) {
-      if (!s.hasData) return const Loading();
-      final profile=s.data!.data() ?? {};
-      final role=profile['role'] ?? 'member';
+  State<HomePage> createState() => _HomePageState();
+}
+class _HomePageState extends State<HomePage> {
+  int tab=0;
+  void go(Widget page)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>page));
+  @override
+  Widget build(BuildContext context)=>StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
+    stream:db.collection('users').doc(widget.user.uid).snapshots(),
+    builder:(context,s){
+      if(!s.hasData)return const Loading();
+      final p=s.data!.data()??{};
+      final role=p['role']??'member';
       final owner=role=='owner', manager=owner||role=='admin';
       return Scaffold(
-        appBar:AppBar(title:const Text('Committee Plus'), actions:[IconButton(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout))]),
-        body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,28), children:[
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors:[Color(0xFF6745D8),Color(0xFF9479F5)], begin:Alignment.topLeft,end:Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(28),
-              boxShadow:[BoxShadow(color:const Color(0xFF7657E8).withOpacity(.22),blurRadius:24,offset:const Offset(0,10))]),
-            child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
-              Row(children:[
-                Container(width:48,height:48,decoration:BoxDecoration(color:Colors.white.withOpacity(.18),shape:BoxShape.circle),
-                  child:const Icon(Icons.account_balance_wallet_rounded,color:Colors.white,size:26)),
-                const SizedBox(width:12),
-                const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text('COMMITTEE PLUS',style:TextStyle(color:Colors.white70,fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1.5)),
-                  Text('Smart Committee',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w800)),
-                ])),
-                IconButton(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout_rounded,color:Colors.white))
-              ]),
-              const SizedBox(height:22),
-              Text('السلام علیکم، ${profile['name']??'Member'}',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w800)),
-              const SizedBox(height:5),
-              Text('${role.toString().toUpperCase()}  •  ${user.email??''}',style:const TextStyle(color:Colors.white70,fontSize:12)),
-              const SizedBox(height:18),
-              Row(children:[
-                const Icon(Icons.verified_user_rounded,color:Color(0xFFC9BEFF),size:17),
-                const SizedBox(width:7),
-                const Text('آپ کا کمیٹی ڈیش بورڈ',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w600,fontSize:13)),
-              ])
-            ])),
-          const SizedBox(height:8),
-          StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('committees').snapshots(),builder:(c,cs){
-            final committees=cs.data?.docs??[];
-            final paymentStream=owner ? db.collection('payments').snapshots() : role=='admin' ? db.collection('payments').where('createdBy',isEqualTo:user.uid).snapshots() : db.collection('payments').where('memberUid',isEqualTo:user.uid).snapshots();
-            return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:paymentStream,builder:(c,ps){
-              final payments=ps.data?.docs??[];
-              final total=payments.fold<num>(0,(a,d)=>a+((d.data()['totalAmount'] as num?)??(d.data()['amount'] as num?)??0));
-              return Row(children:[
-                Expanded(child:statCard('کمیٹیاں','${committees.length}',Icons.groups)),
-                Expanded(child:statCard('وصول شدہ رقم',money(total),Icons.payments)),
-              ]);
-            });
-          }),
-          const SizedBox(height:8),
-          if(manager) ...[
-            if(owner) actionTile(context,'نئی کمیٹی بنائیں',Icons.add_business,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddCommitteePage()))),
-            actionTile(context,'Pending ادائیگیاں قبول / مسترد کریں',Icons.fact_check,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PaymentApprovalsPage()))),
-            actionTile(context,'اخراجات درج کریں',Icons.money_off,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AddExpensePage()))),
-            if(owner) actionTile(context,'ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>OwnerUsersPage(owner:owner)))),
-            actionTile(context,'شمولیت کی درخواستیں',Icons.how_to_reg,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MembershipRequestsPage()))),
-            actionTile(context,'قرعہ اندازی',Icons.casino,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const DrawPage()))),
-            if(owner) actionTile(context,'رپورٹس',Icons.analytics,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ReportsPage()))),
-            if(owner) actionTile(context,'Owner فیس سیٹنگز',Icons.percent,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OwnerFeeSettingsPage()))),
-            if(owner) actionTile(context,'Owner فیس ریکارڈ',Icons.account_balance_wallet,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const OwnerFeeRecordsPage()))),
-            actionTile(context,'ادائیگی کے طریقے / بینک تفصیلات',Icons.account_balance,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const PaymentMethodsPage()))),
-            actionTile(context,'اعلانات',Icons.campaign,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AnnouncementsPage(manager:true)))),
-            actionTile(context,'کمیٹی کے حساب سے چیٹ',Icons.chat,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ChatPage()))),
-          ] else ...[
-            actionTile(context,'میری معلومات / CNIC تصاویر',Icons.badge,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CnicPage()))),
-            actionTile(context,'ادائیگی جمع کروائیں',Icons.payments,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SubmitPaymentPage()))),
-            actionTile(context,'میری ادائیگیوں کی صورتحال',Icons.receipt_long,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const MyPaymentsPage()))),
-            actionTile(context,'کمیٹی میں شامل ہوں',Icons.group_add,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const JoinCommitteePage()))),
-            actionTile(context,'اعلانات',Icons.campaign,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const AnnouncementsPage(manager:false)))),
-            actionTile(context,'کمیٹی کے حساب سے چیٹ',Icons.chat,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const ChatPage()))),
-          ],
-          actionTile(context,'کمیٹیوں کی فہرست',Icons.list_alt,()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const CommitteesPage(manager:false)))),
+        appBar:AppBar(toolbarHeight:68,title:Row(children:[
+          Container(width:42,height:42,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF6040D2),Color(0xFF9B80F3)]),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.account_balance_wallet_rounded,color:Colors.white)),
+          const SizedBox(width:11),
+          const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Committee Plus',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:Color(0xFF211B38))),
+            Text('SMART COMMITTEE',style:TextStyle(fontSize:9,letterSpacing:1.5,fontWeight:FontWeight.w800,color:Color(0xFF89839B))),
+          ]),
+        ]),actions:[IconButton(onPressed:()=>auth.signOut(),icon:const Icon(Icons.logout_rounded)),const SizedBox(width:5)]),
+        body:IndexedStack(index:tab,children:[
+          _home(p,role,owner,manager),
+          _services(owner,manager),
+          _profile(p,role),
+        ]),
+        bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),backgroundColor:Colors.white,indicatorColor:const Color(0xFFEDE8FF),destinations:const[
+          NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home_rounded),label:'Home'),
+          NavigationDestination(icon:Icon(Icons.grid_view_rounded),selectedIcon:Icon(Icons.apps_rounded),label:'Services'),
+          NavigationDestination(icon:Icon(Icons.person_outline_rounded),selectedIcon:Icon(Icons.person_rounded),label:'Profile'),
         ]),
       );
-    });
+    },
+  );
+
+  Widget _home(Map<String,dynamic> p,String role,bool owner,bool manager)=>ListView(padding:const EdgeInsets.fromLTRB(18,8,18,25),children:[
+    TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),duration:const Duration(milliseconds:900),curve:Curves.easeOutCubic,builder:(c,v,child)=>Opacity(opacity:v,child:Transform.translate(offset:Offset(0,20*(1-v)),child:child)),child:Container(
+      padding:const EdgeInsets.all(22),
+      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF5134C8),Color(0xFF8062E9),Color(0xFFA58BF7)],begin:Alignment.topLeft,end:Alignment.bottomRight),borderRadius:BorderRadius.circular(28),boxShadow:[BoxShadow(color:const Color(0xFF7556DF).withOpacity(.24),blurRadius:25,offset:const Offset(0,10))]),
+      child:Stack(children:[
+        Positioned(right:-20,top:-30,child:Container(width:125,height:125,decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white.withOpacity(.08)))),
+        Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[const Expanded(child:Text('YOUR FINANCIAL SPACE',style:TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1.5))),Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white.withOpacity(.17),borderRadius:BorderRadius.circular(30)),child:Text(role.toString().toUpperCase(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900)))]),
+          const SizedBox(height:22),
+          const Text('السلام علیکم،',style:TextStyle(color:Colors.white70,fontSize:14)),
+          const SizedBox(height:3),
+          Text(p['name']??'Member',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:25,fontWeight:FontWeight.w900)),
+          const SizedBox(height:6),
+          Text(widget.user.email??'',style:const TextStyle(color:Colors.white70,fontSize:11)),
+          const SizedBox(height:20),
+          const Row(children:[Icon(Icons.verified_user_rounded,color:Color(0xFFE0D8FF),size:17),SizedBox(width:7),Text('آپ کا کمیٹی ڈیش بورڈ',style:TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))]),
+        ]),
+      ]),
+    )),
+    const SizedBox(height:22),
+    const Text('آپ کا خلاصہ',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Color(0xFF241D3A))),
+    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('committees').snapshots(),builder:(c,cs){
+      final paymentStream=owner?db.collection('payments').snapshots():role=='admin'?db.collection('payments').where('createdBy',isEqualTo:widget.user.uid).snapshots():db.collection('payments').where('memberUid',isEqualTo:widget.user.uid).snapshots();
+      return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:paymentStream,builder:(c,ps){
+        final payments=ps.data?.docs??[];
+        final total=payments.fold<num>(0,(a,d)=>a+((d.data()['totalAmount'] as num?)??(d.data()['amount'] as num?)??0));
+        return Row(children:[Expanded(child:statCard('کمیٹیاں','${cs.data?.docs.length??0}',Icons.groups_rounded)),Expanded(child:statCard('کل ادائیگیاں',money(total),Icons.payments_rounded))]);
+      });
+    }),
+    const SizedBox(height:14),
+    Row(children:[const Expanded(child:Text('فوری رسائی',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Color(0xFF241D3A)))),TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('تمام سروسز'))]),
+    if(manager)...[
+      if(owner)_quick('نئی کمیٹی بنائیں',Icons.add_business_rounded,()=>go(const AddCommitteePage())),
+      _quick('Pending ادائیگیاں',Icons.fact_check_rounded,()=>go(const PaymentApprovalsPage())),
+      _quick('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage())),
+    ]else...[
+      _quick('ادائیگی جمع کروائیں',Icons.add_card_rounded,()=>go(const SubmitPaymentPage())),
+      _quick('میری ادائیگیاں',Icons.receipt_long_rounded,()=>go(const MyPaymentsPage())),
+      _quick('کمیٹی چیٹ',Icons.forum_rounded,()=>go(const ChatPage())),
+    ],
+    const SizedBox(height:8),
+    Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xFFECE8F5))),child:const Row(children:[Icon(Icons.shield_rounded,color:Color(0xFF7050D9)),SizedBox(width:10),Expanded(child:Text('آپ کی کمیٹی کی معلومات ایک جگہ، آسان اور منظم',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF39314F))))])),
+  ]);
+
+  Widget _services(bool owner,bool manager){
+    final items=<Widget>[];
+    if(manager){
+      if(owner)items.add(_tile('نئی کمیٹی بنائیں',Icons.add_business,()=>go(const AddCommitteePage())));
+      items.add(_tile('Pending ادائیگیاں قبول / مسترد کریں',Icons.fact_check,()=>go(const PaymentApprovalsPage())));
+      items.add(_tile('اخراجات درج کریں',Icons.money_off,()=>go(const AddExpensePage())));
+      if(owner)items.add(_tile('ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>go(OwnerUsersPage(owner:owner))));
+      items.add(_tile('شمولیت کی درخواستیں',Icons.how_to_reg,()=>go(const MembershipRequestsPage())));
+      items.add(_tile('قرعہ اندازی',Icons.casino,()=>go(const DrawPage())));
+      if(owner)items.add(_tile('رپورٹس',Icons.analytics,()=>go(const ReportsPage())));
+      if(owner)items.add(_tile('Owner فیس سیٹنگز',Icons.percent,()=>go(const OwnerFeeSettingsPage())));
+      if(owner)items.add(_tile('Owner فیس ریکارڈ',Icons.account_balance_wallet,()=>go(const OwnerFeeRecordsPage())));
+      items.add(_tile('ادائیگی کے طریقے / بینک تفصیلات',Icons.account_balance,()=>go(const PaymentMethodsPage())));
+      items.add(_tile('اعلانات',Icons.campaign,()=>go(const AnnouncementsPage(manager:true))));
+    }else{
+      items.add(_tile('میری معلومات / CNIC تصاویر',Icons.badge,()=>go(const CnicPage())));
+      items.add(_tile('ادائیگی جمع کروائیں',Icons.payments,()=>go(const SubmitPaymentPage())));
+      items.add(_tile('میری ادائیگیوں کی صورتحال',Icons.receipt_long,()=>go(const MyPaymentsPage())));
+      items.add(_tile('کمیٹی میں شامل ہوں',Icons.group_add,()=>go(const JoinCommitteePage())));
+      items.add(_tile('اعلانات',Icons.campaign,()=>go(const AnnouncementsPage(manager:false))));
+    }
+    items.add(_tile('کمیٹی کے حساب سے چیٹ',Icons.chat,()=>go(const ChatPage())));
+    items.add(_tile('کمیٹیوں کی فہرست',Icons.list_alt,()=>go(const CommitteesPage(manager:false))));
+    return ListView(padding:const EdgeInsets.fromLTRB(18,15,18,25),children:[const Text('تمام سروسز',style:TextStyle(fontSize:23,fontWeight:FontWeight.w900,color:Color(0xFF241D3A))),const SizedBox(height:5),const Text('اپنے اکاؤنٹ کے مطابق سہولیات منتخب کریں',style:TextStyle(fontSize:12,color:Color(0xFF817B91))),const SizedBox(height:17),...items]);
+  }
+
+  Widget _profile(Map<String,dynamic> p,String role)=>ListView(padding:const EdgeInsets.all(20),children:[
+    const SizedBox(height:15),
+    Center(child:Container(width:88,height:88,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF6748D6),Color(0xFF9C82F2)]),borderRadius:BorderRadius.circular(30)),child:const Icon(Icons.person_rounded,color:Colors.white,size:48))),
+    const SizedBox(height:15),
+    Center(child:Text(p['name']??'Member',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:Color(0xFF241D3A)))),
+    const SizedBox(height:5),
+    Center(child:Text(widget.user.email??'',style:const TextStyle(fontSize:12,color:Color(0xFF817B91)))),
+    const SizedBox(height:24),
+    _tile('اکاؤنٹ کا کردار: ${role.toString().toUpperCase()}',Icons.verified_user,()=>{}),
+    _tile('CNIC / ذاتی معلومات',Icons.badge,()=>go(const CnicPage())),
+    _tile('لاگ آؤٹ',Icons.logout,()=>auth.signOut()),
+    const SizedBox(height:18),
+    const Center(child:Text('Committee Plus • Smart Committee Management',style:TextStyle(fontSize:10,color:Color(0xFF9A94A9)))),
+  ]);
+
+  Widget _quick(String title,IconData icon,VoidCallback fn)=>Padding(padding:const EdgeInsets.only(bottom:9),child:Material(color:Colors.white,borderRadius:BorderRadius.circular(18),child:InkWell(onTap:fn,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:45,height:45,decoration:BoxDecoration(color:const Color(0xFFF0ECFF),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:const Color(0xFF7050D9))),const SizedBox(width:13),Expanded(child:Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:Color(0xFF29223E)))),const Icon(Icons.arrow_forward_ios_rounded,size:14,color:Color(0xFF9A93AD)]))))));
+  Widget _tile(String title,IconData icon,VoidCallback fn)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Material(color:Colors.white,borderRadius:BorderRadius.circular(18),child:InkWell(onTap:fn,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:45,height:45,decoration:BoxDecoration(color:const Color(0xFFF0ECFF),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:const Color(0xFF7050D9))),const SizedBox(width:13),Expanded(child:Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:Color(0xFF29223E)))),const Icon(Icons.chevron_right_rounded,size:22,color:Color(0xFF9A93AD)]))))));
 }
-Widget statCard(String title,String value,IconData icon)=>Container(
-  margin:const EdgeInsets.symmetric(horizontal:4,vertical:8),padding:const EdgeInsets.symmetric(vertical:18,horizontal:8),
-  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFEDEAF7))),
-  child:Column(children:[
-    SizedBox(width:58,height:58,child:Stack(alignment:Alignment.center,children:[
-      SizedBox.expand(child:CircularProgressIndicator(value:.78,strokeWidth:4,backgroundColor:const Color(0xFFECE8FA),valueColor:const AlwaysStoppedAnimation(Color(0xFF8062EA)))),
-      Icon(icon,color:const Color(0xFF7050D9),size:23)
-    ])),
-    const SizedBox(height:12),
-    Text(value,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:18,color:Color(0xFF211B38))),
-    const SizedBox(height:4),
-    Text(title,style:const TextStyle(fontSize:11,color:Color(0xFF77728A)),textAlign:TextAlign.center)
-  ]));
+
+Widget statCard(String title,String value,IconData icon)=>TweenAnimationBuilder<double>(
+  tween:Tween(begin:0,end:1),duration:const Duration(milliseconds:1100),curve:Curves.easeOutBack,
+  builder:(context,v,child)=>Transform.scale(scale:.92+.08*v,child:Container(
+    margin:const EdgeInsets.symmetric(horizontal:4,vertical:8),padding:const EdgeInsets.symmetric(vertical:18,horizontal:8),
+    decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xFFEDEAF7)),boxShadow:[BoxShadow(color:const Color(0xFF6C4CE4).withOpacity(.05),blurRadius:16,offset:const Offset(0,6))]),
+    child:Column(children:[
+      SizedBox(width:58,height:58,child:Stack(alignment:Alignment.center,children:[
+        SizedBox.expand(child:CircularProgressIndicator(value:v*.82,strokeWidth:4,backgroundColor:const Color(0xFFECE8FA),valueColor:const AlwaysStoppedAnimation(Color(0xFF8062EA)))),
+        Icon(icon,color:const Color(0xFF7050D9),size:23),
+      ])),
+      const SizedBox(height:12),
+      Text(value,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17,color:Color(0xFF211B38))),
+      const SizedBox(height:4),
+      Text(title,style:const TextStyle(fontSize:10,color:Color(0xFF77728A)),textAlign:TextAlign.center),
+    ]),
+  )),
+);
 Widget actionTile(BuildContext c,String title,IconData icon,VoidCallback fn)=>Container(
   margin:const EdgeInsets.symmetric(vertical:6),
   decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFEDEAF7))),
