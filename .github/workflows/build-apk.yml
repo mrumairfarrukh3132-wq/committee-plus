@@ -28,33 +28,45 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Build Universal Android Release APK
-        run: flutter build apk --release
-
-      - name: Verify APK Package and Signature
+      - name: Build Universal APK
         run: |
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
-          unzip -t "$APK"
-          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5
-          sha256sum "$APK"
-          ls -lh "$APK"
+          flutter build apk --release
+          mkdir -p release-apks
+          cp build/app/outputs/flutter-apk/app-release.apk release-apks/committee-plus-universal.apk
 
-      - name: Upload APK Artifact
+      - name: Build Device-Specific APKs
+        run: |
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk release-apks/committee-plus-arm32.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-apks/committee-plus-arm64.apk
+
+      - name: Verify Every APK
+        run: |
+          set -e
+          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
+          for APK in release-apks/*.apk; do
+            echo "Checking $APK"
+            test -s "$APK"
+            unzip -t "$APK"
+            "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+            "$BUILD_TOOLS/aapt" dump badging "$APK" | head -n 5
+            sha256sum "$APK"
+            ls -lh "$APK"
+          done
+
+      - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Committee-Plus-Universal-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Committee-Plus-Tested-APKs
+          path: release-apks/*.apk
           if-no-files-found: error
 
-      - name: Publish Latest APK Download
+      - name: Publish Latest APK Downloads
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Committee Plus - Latest APK
-          files: build/app/outputs/flutter-apk/app-release.apk
+          name: Committee Plus - Latest APKs
+          files: release-apks/*.apk
           overwrite_files: true
           make_latest: true
           generate_release_notes: false
