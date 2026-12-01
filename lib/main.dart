@@ -749,7 +749,7 @@ class _HomePageState extends State<HomePage> {
   Widget _services(bool owner,bool manager){
     final items=<Widget>[];
     if(manager){
-      if(owner)items.add(_tile('نئی کمیٹی بنائیں',Icons.add_business,()=>go(const AddCommitteePage())));
+      if(manager)items.add(_tile('نئی کمیٹی بنائیں',Icons.add_business,()=>go(const AddCommitteePage())));
       items.add(_tile('Pending ادائیگیاں قبول / مسترد کریں',Icons.fact_check,()=>go(const PaymentApprovalsPage())));
       items.add(_tile('اخراجات درج کریں',Icons.money_off,()=>go(const AddExpensePage())));
       if(owner)items.add(_tile('ممبرز اور Admin مینج کریں',Icons.manage_accounts,()=>go(OwnerUsersPage(owner:owner))));
