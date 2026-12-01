@@ -25,6 +25,13 @@ jobs:
       - name: Generate Android Project
         run: flutter create --platforms=android --org com.committeeplus .
 
+      - name: Set Android Compatibility
+        run: |
+          FILE="android/app/build.gradle.kts"
+          grep -q 'targetSdk = flutter.targetSdkVersion' "$FILE"
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/' "$FILE"
+          grep -n 'targetSdk' "$FILE"
+
       - name: Install Dependencies
         run: flutter pub get
 
