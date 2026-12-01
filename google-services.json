@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "554139632266",
+    "project_id": "committee-plus",
+    "storage_bucket": "committee-plus.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:554139632266:android:411c6078d18e749c20e373",
+        "android_client_info": {
+          "package_name": "com.committeeplus.committee_plus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWCHUuURi_JRjE3DmTlQXJb8P87JAG5gU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
