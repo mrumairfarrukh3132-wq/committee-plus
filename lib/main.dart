@@ -281,8 +281,96 @@ class _HomePageState extends State<HomePage> {
     const Center(child:Text('Committee Plus • Smart Committee Management',style:TextStyle(fontSize:10,color:Color(0xFF9A94A9)))),
   ]);
 
-  Widget _quick(String title,IconData icon,VoidCallback fn)=>Padding(padding:const EdgeInsets.only(bottom:9),child:Material(color:Colors.white,borderRadius:BorderRadius.circular(18),child:InkWell(onTap:fn,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:45,height:45,decoration:BoxDecoration(color:const Color(0xFFF0ECFF),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:const Color(0xFF7050D9))),const SizedBox(width:13),Expanded(child:Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:Color(0xFF29223E)))),const Icon(Icons.arrow_forward_ios_rounded,size:14,color:Color(0xFF9A93AD)]))))));
-  Widget _tile(String title,IconData icon,VoidCallback fn)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Material(color:Colors.white,borderRadius:BorderRadius.circular(18),child:InkWell(onTap:fn,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:45,height:45,decoration:BoxDecoration(color:const Color(0xFFF0ECFF),borderRadius:BorderRadius.circular(14)),child:Icon(icon,color:const Color(0xFF7050D9))),const SizedBox(width:13),Expanded(child:Text(title,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,color:Color(0xFF29223E)))),const Icon(Icons.chevron_right_rounded,size:22,color:Color(0xFF9A93AD)]))))));
+  Widget _quick(String title, IconData icon, VoidCallback fn) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: fn,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 45,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0ECFF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: const Color(0xFF7050D9)),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF29223E),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: Color(0xFF9A93AD),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  Widget _tile(String title, IconData icon, VoidCallback fn) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: fn,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 45,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0ECFF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: const Color(0xFF7050D9)),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF29223E),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 22,
+                  color: Color(0xFF9A93AD),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Widget statCard(String title,String value,IconData icon)=>TweenAnimationBuilder<double>(
