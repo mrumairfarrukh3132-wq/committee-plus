@@ -44,10 +44,7 @@ class CommitteePlusApp extends StatelessWidget {
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
         backgroundColor: const Color(0xFF6C4CE4), foregroundColor: Colors.white,
         minimumSize: const Size(0, 52),
-        overlayColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.pressed)) return const Color(0xFF321A91).withOpacity(.28);
-          return const Color(0xFFB9A8FF).withOpacity(.12);
-        }),
+        overlayColor: const Color(0xFF8062EA),
         animationDuration: const Duration(milliseconds: 180),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)))),
     ),
