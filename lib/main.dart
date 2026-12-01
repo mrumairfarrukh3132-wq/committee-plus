@@ -1,11 +1,14 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
   runApp(const CommitteePlusApp());
 }
@@ -24,6 +27,10 @@ class CommitteePlusApp extends StatelessWidget {
           seedColor: const Color(0xFF1565C0),
         ),
         scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1565C0),
+          foregroundColor: Colors.white,
+        ),
       ),
       home: const HomeScreen(),
     );
@@ -37,25 +44,24 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1565C0),
-        foregroundColor: Colors.white,
         title: const Text(
           'Committee Plus',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 20),
+            const SizedBox(height: 25),
             const Icon(
               Icons.groups_rounded,
-              size: 85,
+              size: 90,
               color: Color(0xFF1565C0),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 15),
             const Text(
               'Welcome to Committee Plus',
               textAlign: TextAlign.center,
@@ -74,18 +80,21 @@ class HomeScreen extends StatelessWidget {
             _menuCard(
               context,
               'Super Admin',
+              'Owner Dashboard',
               Icons.admin_panel_settings,
               Colors.blue,
             ),
             _menuCard(
               context,
               'Admin',
+              'Committee Management',
               Icons.manage_accounts,
               Colors.green,
             ),
             _menuCard(
               context,
               'Member',
+              'Member Account',
               Icons.people,
               Colors.orange,
             ),
@@ -98,6 +107,7 @@ class HomeScreen extends StatelessWidget {
   Widget _menuCard(
     BuildContext context,
     String title,
+    String subtitle,
     IconData icon,
     Color color,
   ) {
@@ -105,10 +115,15 @@ class HomeScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 2,
       child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
+        contentPadding: const EdgeInsets.all(18),
         leading: CircleAvatar(
+          radius: 27,
           backgroundColor: color.withOpacity(0.12),
-          child: Icon(icon, color: color),
+          child: Icon(
+            icon,
+            color: color,
+            size: 29,
+          ),
         ),
         title: Text(
           title,
@@ -117,10 +132,13 @@ class HomeScreen extends StatelessWidget {
             fontWeight: FontWeight.bold,
           ),
         ),
+        subtitle: Text(subtitle),
         trailing: const Icon(Icons.arrow_forward_ios),
         onTap: () {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$title login coming soon')),
+            SnackBar(
+              content: Text('$title section is being prepared'),
+            ),
           );
         },
       ),
