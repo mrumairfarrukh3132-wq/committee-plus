@@ -298,7 +298,7 @@ class _DrawPageState extends State<DrawPage> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar:AppBar(title:const Text('کمیٹی کی قرعہ اندازی')),
     body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
-      stream:db.collection('committees').where('active',isEqualTo:true).snapshots(),
+      stream:((auth.currentUser?.email??'').toLowerCase()==ownerEmail?db.collection('committees').where('active',isEqualTo:true):db.collection('committees').where('adminUid',isEqualTo:auth.currentUser!.uid).where('active',isEqualTo:true)).snapshots(),
       builder:(context,snapshot) {
         if(!snapshot.hasData) return const Loading();
         final committees=snapshot.data!.docs;
@@ -334,7 +334,18 @@ class _CnicPageState extends State<CnicPage>{
 
 
 
-class MembershipRequestsPage extends StatelessWidget {const MembershipRequestsPage({super.key});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('شمولیت کی درخواستیں')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('memberships').where('status',isEqualTo:'pending').snapshots(),builder:(c,s){if(!s.hasData)return const Loading();if(s.data!.docs.isEmpty)return const Center(child:Text('کوئی نئی درخواست نہیں'));return ListView(children:s.data!.docs.map((d){final x=d.data();return Card(child:ListTile(title:Text('Member UID: ${x['memberUid']}'),subtitle:Text('Committee ID: ${x['committeeId']}'),trailing:Wrap(children:[IconButton(onPressed:()async{try{await d.reference.update({'status':'approved','approvedBy':auth.currentUser!.uid,'approvedAt':FieldValue.serverTimestamp()});msg(c,'درخواست منظور ہوگئی');}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.check_circle,color:Colors.green)),IconButton(onPressed:()async{try{await d.reference.update({'status':'rejected','reviewedBy':auth.currentUser!.uid});}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.cancel,color:Colors.red))])));}).toList());}));}
+class MembershipRequestsPage extends StatelessWidget {
+ const MembershipRequestsPage({super.key});
+ Future<List<QueryDocumentSnapshot<Map<String,dynamic>>>> loadPending()async{
+  final uid=auth.currentUser!.uid;final owner=(auth.currentUser?.email??'').toLowerCase()==ownerEmail;
+  if(owner)return (await db.collection('memberships').where('status',isEqualTo:'pending').get()).docs;
+  final committees=await db.collection('committees').where('adminUid',isEqualTo:uid).get();
+  final result=<QueryDocumentSnapshot<Map<String,dynamic>>>[];
+  for(final committee in committees.docs){final q=await db.collection('memberships').where('committeeId',isEqualTo:committee.id).where('status',isEqualTo:'pending').get();result.addAll(q.docs);}
+  return result;
+ }
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('شمولیت کی درخواستیں')),body:FutureBuilder<List<QueryDocumentSnapshot<Map<String,dynamic>>>>(future:loadPending(),builder:(c,s){if(s.hasError)return Center(child:Text(s.error.toString()));if(!s.hasData)return const Loading();final docs=s.data!;if(docs.isEmpty)return const Center(child:Text('کوئی نئی درخواست نہیں'));return ListView(children:docs.map((d){final x=d.data();return Card(child:ListTile(title:Text('Member: '+(x['memberName']??x['memberUid']??'')),subtitle:Text('Committee ID: '+(x['committeeId']??'')),trailing:Wrap(children:[IconButton(onPressed:()async{try{await d.reference.update({'status':'approved','approvedBy':auth.currentUser!.uid,'approvedAt':FieldValue.serverTimestamp()});msg(c,'درخواست منظور ہوگئی');}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.check_circle,color:Colors.green)),IconButton(onPressed:()async{try{await d.reference.update({'status':'rejected','reviewedBy':auth.currentUser!.uid});}catch(e){msg(c,e.toString());}},icon:const Icon(Icons.cancel,color:Colors.red))])));}).toList());}));
+}
 
 class OwnerFeeSettingsPage extends StatefulWidget { const OwnerFeeSettingsPage({super.key}); @override State<OwnerFeeSettingsPage> createState()=>_OwnerFeeSettingsPageState(); }
 class _OwnerFeeSettingsPageState extends State<OwnerFeeSettingsPage> {
