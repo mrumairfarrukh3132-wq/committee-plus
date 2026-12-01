@@ -204,12 +204,49 @@ class _AddCommitteePageState extends State<AddCommitteePage>{
  FilledButton(onPressed:busy?null:save,child:const Text('کمیٹی محفوظ کریں'))]));
 }
 
+
 class AddPaymentPage extends StatefulWidget {const AddPaymentPage({super.key});@override State<AddPaymentPage> createState()=>_AddPaymentPageState();}
 class _AddPaymentPageState extends State<AddPaymentPage>{
- final uid=TextEditingController(), committee=TextEditingController(), amount=TextEditingController(), month=TextEditingController(), note=TextEditingController();
- Future<void> save() async {final a=num.tryParse(amount.text);if(uid.text.trim().isEmpty||committee.text.trim().isEmpty||a==null||a<=0){msg(context,'Member UID، Committee ID اور درست رقم درج کریں');return;}try{final setting=await db.collection('settings').doc('app').get();final pct=(setting.data()?['ownerFeePercent'] as num?)??0;final fee=a*pct/100;final paymentId=await addDoc('payments',{'memberUid':uid.text.trim(),'committeeId':committee.text.trim(),'amount':a,'month':month.text.trim(),'note':note.text.trim(),'status':'paid','ownerFeePercent':pct,'ownerFeeAmount':fee,'netAmount':a-fee});await addDoc('fee_records',{'paymentId':paymentId,'memberUid':uid.text.trim(),'committeeId':committee.text.trim(),'grossAmount':a,'feePercent':pct,'feeAmount':fee,'netAmount':a-fee,'status':'pending'});if(mounted){msg(context,'ادائیگی محفوظ ہوگئی۔ Owner فیس: ${money(fee)}');Navigator.pop(context);}}catch(e){if(mounted)msg(context,e.toString());}}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('قسط / ادائیگی')),body:formBody([field(uid,'Member UID'),field(committee,'Committee ID'),field(amount,'رقم',numeric:true),field(month,'مہینہ / قسط نمبر'),field(note,'نوٹ'),FilledButton(onPressed:save,child:const Text('ادائیگی محفوظ کریں'))]));
+ final amount=TextEditingController(),month=TextEditingController(),note=TextEditingController();
+ String? selectedCommittee,selectedUid; bool busy=false;
+ Future<void> save() async {
+  final a=num.tryParse(amount.text);
+  if(selectedUid==null||selectedCommittee==null||a==null||a<=0){msg(context,'کمیٹی، منظور شدہ ممبر اور درست رقم منتخب کریں');return;}
+  setState(()=>busy=true);
+  try{
+   final setting=await db.collection('settings').doc('app').get();
+   final pct=(setting.data()?['ownerFeePercent'] as num?)??0;
+   final fee=a*pct/100;
+   final paymentId=await addDoc('payments',{'memberUid':selectedUid,'committeeId':selectedCommittee,'amount':a,'month':month.text.trim(),'note':note.text.trim(),'status':'paid','ownerFeePercent':pct,'ownerFeeAmount':fee,'netAmount':a-fee});
+   await addDoc('fee_records',{'paymentId':paymentId,'memberUid':selectedUid,'committeeId':selectedCommittee,'grossAmount':a,'feePercent':pct,'feeAmount':fee,'netAmount':a-fee,'status':'pending'});
+   if(mounted){msg(context,'ادائیگی محفوظ ہوگئی۔ Owner فیس: ${money(fee)}');Navigator.pop(context);}
+  }catch(e){if(mounted)msg(context,e.toString());}
+  if(mounted)setState(()=>busy=false);
+ }
+ @override Widget build(BuildContext c){
+  final isOwner=(auth.currentUser?.email??'').toLowerCase()==ownerEmail;
+  final committeeStream=isOwner?db.collection('committees').where('active',isEqualTo:true).snapshots():db.collection('committees').where('adminUid',isEqualTo:auth.currentUser!.uid).where('active',isEqualTo:true).snapshots();
+  return Scaffold(appBar:AppBar(title:const Text('قسط / ادائیگی')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:committeeStream,builder:(c,cs){
+   if(!cs.hasData)return const Loading();
+   final committees=cs.data!.docs;
+   if(committees.isEmpty)return const Center(child:Text('آپ کے لیے کوئی فعال کمیٹی موجود نہیں'));
+   if(selectedCommittee==null||!committees.any((d)=>d.id==selectedCommittee)){selectedCommittee=committees.first.id;selectedUid=null;}
+   return SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(children:[
+    DropdownButtonFormField<String>(value:selectedCommittee,decoration:const InputDecoration(labelText:'کمیٹی منتخب کریں',border:OutlineInputBorder()),items:committees.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['name']??d.id))).toList(),onChanged:(v)=>setState(()=>{selectedCommittee=v;selectedUid=null;})),
+    const SizedBox(height:14),
+    StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('memberships').where('committeeId',isEqualTo:selectedCommittee).where('status',isEqualTo:'approved').snapshots(),builder:(c,ms){
+     if(!ms.hasData)return const LinearProgressIndicator();
+     final members=ms.data!.docs;
+     if(selectedUid!=null&&!members.any((d)=>d.data()['memberUid']==selectedUid))selectedUid=null;
+     return DropdownButtonFormField<String>(value:selectedUid,decoration:const InputDecoration(labelText:'ممبر منتخب کریں',border:OutlineInputBorder()),items:members.map((d)=>DropdownMenuItem(value:d.data()['memberUid'] as String,child:Text(d.data()['memberName']??d.data()['memberUid']??''))).toList(),onChanged:(v)=>setState(()=>selectedUid=v));
+    }),
+    const SizedBox(height:14),field(amount,'رقم',numeric:true),field(month,'مہینہ / قسط نمبر'),field(note,'نوٹ'),
+    SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:save,child:Text(busy?'محفوظ ہو رہا ہے':'ادائیگی محفوظ کریں')))
+   ]));
+  }));
+ }
 }
+
 class AddExpensePage extends StatefulWidget{const AddExpensePage({super.key});@override State<AddExpensePage> createState()=>_AddExpensePageState();}
 class _AddExpensePageState extends State<AddExpensePage>{final title=TextEditingController(),amount=TextEditingController(),note=TextEditingController(),committeeId=TextEditingController();Future<void> save()async{final a=num.tryParse(amount.text);if(title.text.isEmpty||committeeId.text.trim().isEmpty||a==null||a<=0){msg(context,'تفصیل اور درست رقم درج کریں');return;}try{await addDoc('expenses',{'title':title.text.trim(),'committeeId':committeeId.text.trim(),'amount':a,'note':note.text.trim()});if(mounted)Navigator.pop(context);}catch(e){msg(context,e.toString());}}@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('اخراجات')),body:formBody([field(title,'خرچ کی تفصیل'),field(committeeId,'Committee ID'),field(amount,'رقم',numeric:true),field(note,'نوٹ'),FilledButton(onPressed:save,child:const Text('محفوظ کریں'))]));}
 
