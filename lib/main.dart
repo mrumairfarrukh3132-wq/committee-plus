@@ -218,49 +218,62 @@ class CommitteesPage extends StatelessWidget{final bool manager;const Committees
 class OwnerUsersPage extends StatelessWidget{final bool owner;const OwnerUsersPage({super.key,required this.owner});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('ممبرز اور Admin')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('users').snapshots(),builder:(c,s){if(!s.hasData)return const Loading();return ListView(children:s.data!.docs.map((d){final x=d.data();final role=x['role']??'member';return Card(child:ExpansionTile(title:Text(x['name']??x['email']??d.id),subtitle:Text('${x['email']??''} • $role'),trailing:owner&&role!='owner'?PopupMenuButton<String>(onSelected:(v)async{await d.reference.update({'role':v});},itemBuilder:(_)=>const [PopupMenuItem(value:'admin',child:Text('Admin بنائیں')),PopupMenuItem(value:'member',child:Text('Member بنائیں'))]):null,children:[Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('UID: ${d.id}'),const SizedBox(height:8),const Text('CNIC فرنٹ',style:TextStyle(fontWeight:FontWeight.bold)),cnicPreview(x['cnic_front_base64']),const SizedBox(height:12),const Text('CNIC بیک',style:TextStyle(fontWeight:FontWeight.bold)),cnicPreview(x['cnic_back_base64'])]))]));}).toList());}));}
 Widget cnicPreview(dynamic value){if(value is! String||value.isEmpty)return const Text('تصویر ابھی جمع نہیں ہوئی');try{return ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.memory(base64Decode(value),height:150,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Text('تصویر نہیں کھل سکی')));}catch(_){return const Text('تصویر نہیں کھل سکی');}}
 
-class DrawPage extends StatelessWidget {
-  const DrawPage({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('قرعہ اندازی')),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: db.collection('users').where('active', isEqualTo: true).snapshots(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) return const Loading();
-          final people = snapshot.data!.docs
-              .where((doc) => doc.data()['role'] == 'member')
-              .toList();
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('فعال ممبرز: ${people.length}'),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: people.isEmpty
-                      ? null
-                      : () {
-                          final winner = people[Random().nextInt(people.length)].data();
-                          showDialog(
-                            context: context,
-                            builder: (_) => AlertDialog(
-                              title: const Text('قرعہ کا نتیجہ'),
-                              content: Text('مبارک ہو!\n${winner['name'] ?? winner['email']}'),
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.casino),
-                  label: const Text('قرعہ نکالیں'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+class DrawPage extends StatefulWidget {
+  const DrawPage({super.key});
+  @override State<DrawPage> createState() => _DrawPageState();
+}
+class _DrawPageState extends State<DrawPage> {
+  String? selectedCommittee;
+  bool drawing=false;
+  Future<void> drawWinner() async {
+    if(selectedCommittee==null) { msg(context,'پہلے کمیٹی منتخب کریں'); return; }
+    setState(()=>drawing=true);
+    try {
+      final members=await db.collection('memberships')
+        .where('committeeId',isEqualTo:selectedCommittee)
+        .where('status',isEqualTo:'approved').get();
+      final eligible=<Map<String,dynamic>>[];
+      for(final m in members.docs) {
+        final uid=m.data()['memberUid'] as String?;
+        if(uid==null) continue;
+        final u=await db.collection('users').doc(uid).get();
+        if(u.exists && u.data()?['active']==true) {
+          eligible.add({'uid':uid,'name':u.data()?['name']??u.data()?['email']??uid});
+        }
+      }
+      if(eligible.isEmpty) { if(mounted) msg(context,'اس کمیٹی میں کوئی منظور شدہ فعال ممبر نہیں'); return; }
+      final winner=eligible[Random().nextInt(eligible.length)];
+      await addDoc('draws',{'committeeId':selectedCommittee,'winnerUid':winner['uid'],'winnerName':winner['name'],'eligibleCount':eligible.length,'drawnAt':FieldValue.serverTimestamp()});
+      if(mounted) showDialog(context:context,builder:(_)=>AlertDialog(title:const Text('قرعہ کا نتیجہ'),content:Text('مبارک ہو!\n${winner['name']}')));
+    } catch(e) { if(mounted) msg(context,e.toString()); }
+    finally { if(mounted) setState(()=>drawing=false); }
   }
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar:AppBar(title:const Text('کمیٹی کی قرعہ اندازی')),
+    body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream:db.collection('committees').where('active',isEqualTo:true).snapshots(),
+      builder:(context,snapshot) {
+        if(!snapshot.hasData) return const Loading();
+        final committees=snapshot.data!.docs;
+        if(committees.isEmpty) return const Center(child:Text('ابھی کوئی کمیٹی موجود نہیں'));
+        selectedCommittee ??= committees.first.id;
+        if(!committees.any((d)=>d.id==selectedCommittee)) selectedCommittee=committees.first.id;
+        return Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+          DropdownButtonFormField<String>(
+            value:selectedCommittee,
+            decoration:const InputDecoration(labelText:'کمیٹی منتخب کریں',border:OutlineInputBorder()),
+            items:committees.map((d)=>DropdownMenuItem(value:d.id,child:Text(d.data()['name']??d.id))).toList(),
+            onChanged:(v)=>setState(()=>selectedCommittee=v),
+          ),
+          const SizedBox(height:20),
+          FilledButton.icon(onPressed:drawing?null:drawWinner,icon:const Icon(Icons.casino),label:Text(drawing?'قرعہ نکالا جا رہا ہے':'قرعہ نکالیں')),
+          const SizedBox(height:12),
+          const Text('صرف اس کمیٹی کے منظور شدہ اور فعال ممبرز قرعہ اندازی میں شامل ہوں گے۔')
+        ]));
+      },
+    ),
+  );
 }
 
 class ReportsPage extends StatelessWidget{const ReportsPage({super.key});@override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('مالی رپورٹس')),body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('payments').snapshots(),builder:(c,p){return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:db.collection('expenses').snapshots(),builder:(c,e){if(!p.hasData||!e.hasData)return const Loading();final income=p.data!.docs.fold<num>(0,(a,d)=>a+((d.data()['amount'] as num?)??0));final out=e.data!.docs.fold<num>(0,(a,d)=>a+((d.data()['amount'] as num?)??0));return ListView(padding:const EdgeInsets.all(16),children:[statCard('کل وصولی',money(income),Icons.arrow_downward),statCard('کل اخراجات',money(out),Icons.arrow_upward),statCard('باقی رقم',money(income-out),Icons.account_balance_wallet),Text('ادائیگیاں: ${p.data!.docs.length} • اخراجات: ${e.data!.docs.length}')]);});}));}
